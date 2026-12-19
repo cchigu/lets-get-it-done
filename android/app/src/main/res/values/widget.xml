@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget. Android 12+ uses the wallpaper (Material You) colors
+     from values-v31 / values-night-v31 instead. -->
+<resources>
+    <string name="widget_description">Today\'s, pending and upcoming tasks. Tick to check one off.</string>
+    <string name="widget_add">Add a task</string>
+    <string name="widget_mark_done">Mark done</string>
+    <dimen name="widget_radius">24dp</dimen>
+    <color name="widget_bg">#FFF3EFF4</color>
+    <color name="widget_text">#FF1C1B1F</color>
+    <color name="widget_muted">#FF5F5C66</color>
+    <color name="widget_accent">#FF6750A4</color>
+    <color name="widget_accent_container">#FFE8DEF8</color>
+    <color name="widget_on_accent_container">#FF1D192B</color>
+    <color name="widget_error">#FFB3261E</color>
+</resources>

@@ -15,15 +15,28 @@ class MainActivity : FlutterActivity() {
     private val channelName = "lets_get_it_done/system"
     private val pickToneRequest = 4242
     private var pendingPick: MethodChannel.Result? = null
+    private var widgetChannel: MethodChannel? = null
+
+    /** What a widget tap that opened the app asked for, until Dart takes it. */
+    private var widgetLaunch: Map<String, Any>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         showOverLockScreenIfAlarm(intent)
+        widgetLaunch = widgetRequest(intent)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         showOverLockScreenIfAlarm(intent)
+        widgetRequest(intent)?.let { widgetChannel?.invokeMethod("open", it) }
+    }
+
+    private fun widgetRequest(intent: Intent?): Map<String, Any>? = when (intent?.action) {
+        TaskWidget.ACTION_OPEN ->
+            intent.getStringExtra(WidgetActionActivity.EXTRA_TASK)?.let { mapOf("taskId" to it) }
+        TaskWidget.ACTION_ADD -> mapOf("add" to true)
+        else -> null
     }
 
     /** Only an alarm may show the app over the lock screen; nothing else. */
@@ -40,6 +53,22 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lets_get_it_done/widget")
+            .apply {
+                setMethodCallHandler { call, result ->
+                    when (call.method) {
+                        "update" -> {
+                            TaskWidget.save(this@MainActivity, call.arguments as String)
+                            result.success(null)
+                        }
+                        "takeLaunch" -> {
+                            result.success(widgetLaunch)
+                            widgetLaunch = null
+                        }
+                        else -> result.notImplemented()
+                    }
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

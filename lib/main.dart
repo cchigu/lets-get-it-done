@@ -9,6 +9,8 @@ import 'data/settings_store.dart';
 import 'data/task_store.dart';
 import 'screens/alarm_screen.dart';
 import 'screens/shell.dart';
+import 'screens/task_editor.dart';
+import 'services/home_widget.dart';
 import 'services/notifications.dart';
 import 'theme.dart';
 
@@ -42,6 +44,9 @@ Future<void> main() async {
     // Older phones: fall back to the default accent.
   }
 
+  final homeWidget = HomeWidget.instance;
+  final widgetLaunch = await homeWidget.takeLaunch();
+
   runApp(LetsGetItDoneApp(
     store: store,
     settings: settings,
@@ -49,7 +54,12 @@ Future<void> main() async {
     accent: accent,
     alarms: notifications.alarms,
     launchAlarm: launchAlarm,
+    widgetLaunches: homeWidget.launches,
+    widgetLaunch: widgetLaunch,
   ));
+
+  // Keep the home-screen widget showing the current tasks.
+  homeWidget.attach(store, lists);
 
   // Bring scheduled notifications in line with the saved tasks.
   unawaited(notifications.resyncAll(store.tasks).catchError((_) {}));
@@ -64,6 +74,8 @@ class LetsGetItDoneApp extends StatefulWidget {
     this.accent,
     this.alarms,
     this.launchAlarm,
+    this.widgetLaunches,
+    this.widgetLaunch,
   });
 
   final TaskStore store;
@@ -73,6 +85,10 @@ class LetsGetItDoneApp extends StatefulWidget {
   final Stream<AlarmEvent>? alarms;
   final AlarmEvent? launchAlarm;
 
+  /// Taps on the home-screen widget: open a task, or add one.
+  final Stream<WidgetLaunch>? widgetLaunches;
+  final WidgetLaunch? widgetLaunch;
+
   @override
   State<LetsGetItDoneApp> createState() => _LetsGetItDoneAppState();
 }
@@ -80,6 +96,7 @@ class LetsGetItDoneApp extends StatefulWidget {
 class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
   final _navigator = GlobalKey<NavigatorState>();
   StreamSubscription<AlarmEvent>? _sub;
+  StreamSubscription<WidgetLaunch>? _widgetSub;
 
   @override
   void initState() {
@@ -89,6 +106,26 @@ class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
     final launch = widget.launchAlarm;
     if (launch != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showAlarm(launch));
+    }
+    _widgetSub = widget.widgetLaunches?.listen(_fromWidget);
+    final w = widget.widgetLaunch;
+    if (w != null && launch == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fromWidget(w));
+    }
+  }
+
+  Future<void> _fromWidget(WidgetLaunch l) async {
+    final context = _navigator.currentState?.overlay?.context;
+    if (context == null) return;
+    final now = DateTime.now();
+    switch (l) {
+      case OpenTask(:final taskId):
+        await widget.store.load(); // the widget may have just checked it off
+        final task = widget.store.byId(taskId);
+        if (task == null || !context.mounted) return;
+        await showTaskEditor(context, widget.store, task: task, now: now, lists: widget.lists);
+      case AddTask():
+        await showTaskEditor(context, widget.store, now: now, lists: widget.lists);
     }
   }
 
@@ -103,6 +140,7 @@ class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
   @override
   void dispose() {
     _sub?.cancel();
+    _widgetSub?.cancel();
     super.dispose();
   }
 

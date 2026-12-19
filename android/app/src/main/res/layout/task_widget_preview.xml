@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the widget picker shows. Mirrors task_widget.xml with sample rows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:paddingTop="12dp"
+    tools:targetApi="31">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal"
+            android:paddingStart="16dp" android:paddingEnd="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium" android:text="Saturday, Dec 19"
+                    android:textColor="@color/widget_text" android:textSize="18sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="3 to do" android:textColor="@color/widget_muted" android:textSize="13sp" />
+            </LinearLayout>
+            <ImageView android:layout_width="44dp" android:layout_height="44dp"
+                android:background="@drawable/widget_add_bg" android:importantForAccessibility="no"
+                android:scaleType="center" android:src="@drawable/widget_add" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium" android:paddingStart="16dp" android:paddingTop="8dp"
+            android:text="Overdue  1" android:textColor="@color/widget_error" android:textSize="13sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:minHeight="44dp" android:orientation="horizontal"
+            android:paddingStart="4dp" android:paddingEnd="16dp">
+            <ImageView android:layout_width="44dp" android:layout_height="44dp" android:padding="11dp"
+                android:importantForAccessibility="no" android:src="@drawable/widget_check" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Pay rent" android:textColor="@color/widget_text" android:textSize="15sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Yesterday" android:textColor="@color/widget_error" android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium" android:paddingStart="16dp" android:paddingTop="8dp"
+            android:text="Today  2" android:textColor="@color/widget_accent" android:textSize="13sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:minHeight="44dp" android:orientation="horizontal"
+            android:paddingStart="4dp" android:paddingEnd="16dp">
+            <ImageView android:layout_width="44dp" android:layout_height="44dp" android:padding="11dp"
+                android:importantForAccessibility="no" android:src="@drawable/widget_check" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Call the dentist" android:textColor="@color/widget_text" android:textSize="15sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="3:00 PM" android:textColor="@color/widget_muted" android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:minHeight="44dp" android:orientation="horizontal"
+            android:paddingStart="4dp" android:paddingEnd="16dp">
+            <ImageView android:layout_width="44dp" android:layout_height="44dp" android:padding="11dp"
+                android:importantForAccessibility="no" android:src="@drawable/widget_check" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Pick up dry cleaning" android:textColor="@color/widget_text" android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+</LinearLayout>
