@@ -54,6 +54,7 @@ class _TaskEditorState extends State<TaskEditor> {
   String? _tone;
   String? _toneTitle;
   Recurrence? _recurrence;
+  late bool _nudge;
   late bool _showNotes;
 
   bool get _editing => widget.task != null;
@@ -76,6 +77,7 @@ class _TaskEditorState extends State<TaskEditor> {
     _tone = t?.alarmTone;
     _toneTitle = t?.alarmToneTitle;
     _recurrence = t?.recurrence;
+    _nudge = t?.nudge ?? true;
     _title.addListener(() => setState(() {}));
   }
 
@@ -132,6 +134,7 @@ class _TaskEditorState extends State<TaskEditor> {
         alarmTone: _tone,
         alarmToneTitle: _toneTitle,
         recurrence: recurrence,
+        nudge: _nudge,
       );
     } else {
       await widget.store.save(existing.copyWith(
@@ -149,6 +152,7 @@ class _TaskEditorState extends State<TaskEditor> {
         alarmToneTitle: _toneTitle,
         recurrence: recurrence,
         clearRecurrence: recurrence == null,
+        nudge: _nudge,
       ));
     }
     if (mounted) Navigator.pop(context, EditorResult.saved);
@@ -459,6 +463,15 @@ class _TaskEditorState extends State<TaskEditor> {
                   onDeleted:
                       _recurrence == null ? null : () => setState(() => _recurrence = null),
                 ),
+              ),
+            if (_schedule == Schedule.range || (_schedule == Schedule.due && _startEarly != null))
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                secondary: const Icon(Icons.hourglass_bottom),
+                title: const Text('Nudge daily while pending'),
+                value: _nudge,
+                onChanged: (v) => setState(() => _nudge = v),
               ),
             const SizedBox(height: 16),
             Text('Reminders',

@@ -30,6 +30,8 @@ class FakeSync implements ReminderSync {
   final synced = <Task>[];
   @override
   Future<void> sync(Task task) async => synced.add(task);
+  @override
+  void tasksChanged(Iterable<Task> all) {}
 }
 
 void main() {

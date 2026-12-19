@@ -32,6 +32,7 @@ class Task {
     this.alarmToneTitle,
     this.recurrence,
     this.seriesId,
+    this.nudge = false,
     this.completedAt,
     required this.createdAt,
     required this.updatedAt,
@@ -72,6 +73,9 @@ class Task {
   /// For a finished copy of a repeating task: the repeating task's id.
   final String? seriesId;
 
+  /// Send a daily nudge while the task is pending (range, or started early).
+  final bool nudge;
+
   final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -99,6 +103,7 @@ class Task {
     Recurrence? recurrence,
     bool clearRecurrence = false,
     String? seriesId,
+    bool? nudge,
     DateTime? completedAt,
     bool clearCompleted = false,
     bool clearDates = false,
@@ -121,6 +126,7 @@ class Task {
       alarmToneTitle: alarmToneTitle ?? this.alarmToneTitle,
       recurrence: clearRecurrence ? null : (recurrence ?? this.recurrence),
       seriesId: seriesId ?? this.seriesId,
+      nudge: nudge ?? this.nudge,
       completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
@@ -144,6 +150,7 @@ class Task {
         'alarm_tone_title': alarmToneTitle,
         'recurrence': recurrence == null ? null : jsonEncode(recurrence!.toJson()),
         'series_id': seriesId,
+        'nudge': nudge ? 1 : 0,
         'completed_at': completedAt?.millisecondsSinceEpoch,
         'created_at': createdAt.millisecondsSinceEpoch,
         'updated_at': updatedAt.millisecondsSinceEpoch,
@@ -175,6 +182,7 @@ class Task {
           ? null
           : Recurrence.fromJson(jsonDecode(r['recurrence'] as String) as Map<String, dynamic>),
       seriesId: r['series_id'] as String?,
+      nudge: r['nudge'] == 1,
       completedAt: ms(r['completed_at']),
       createdAt: ms(r['created_at'])!,
       updatedAt: ms(r['updated_at'])!,

@@ -10,6 +10,9 @@ import '../models/task.dart';
 /// Keeps a task's scheduled notifications in step with the task.
 abstract interface class ReminderSync {
   Future<void> sync(Task task);
+
+  /// Called after any change, with every task (for the morning summary).
+  void tasksChanged(Iterable<Task> all);
 }
 
 /// What checking off a task did, so it can be undone.
@@ -60,6 +63,7 @@ class TaskStore extends ChangeNotifier {
     String? alarmTone,
     String? alarmToneTitle,
     Recurrence? recurrence,
+    bool nudge = false,
   }) async {
     final now = DateTime.now();
     final task = Task(
@@ -76,6 +80,7 @@ class TaskStore extends ChangeNotifier {
       alarmTone: alarmTone,
       alarmToneTitle: alarmToneTitle,
       recurrence: recurrence,
+      nudge: nudge,
       createdAt: now,
       updatedAt: now,
     );
@@ -83,6 +88,7 @@ class TaskStore extends ChangeNotifier {
     _tasks.add(task);
     notifyListeners();
     await reminders?.sync(task);
+    reminders?.tasksChanged(tasks);
     return task;
   }
 
@@ -92,6 +98,7 @@ class TaskStore extends ChangeNotifier {
     if (i >= 0) _tasks[i] = task;
     notifyListeners();
     await reminders?.sync(task);
+    reminders?.tasksChanged(tasks);
   }
 
   Task? byId(String id) => _tasks.where((t) => t.id == id).firstOrNull;
@@ -132,6 +139,7 @@ class TaskStore extends ChangeNotifier {
     );
     await _db.insert('tasks', logged.toRow());
     _tasks.add(logged);
+    // (the save below tells the scheduler)
     await save(next);
     return Completion(task, logged: logged, next: next);
   }

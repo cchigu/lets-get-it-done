@@ -3,17 +3,20 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/settings_store.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
 import '../logic/sections.dart';
 import '../models/task.dart';
 import '../widgets/task_tile.dart';
+import 'settings_screen.dart';
 import 'task_editor.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.store, this.clock = DateTime.now});
+  const HomeScreen({super.key, required this.store, this.settings, this.clock = DateTime.now});
 
   final TaskStore store;
+  final SettingsStore? settings;
   final DateTime Function() clock;
 
   @override
@@ -89,13 +92,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 title: const Text("Let's get it done."),
                 actions: [
                   Padding(
-                    padding: const EdgeInsets.only(right: 20),
+                    padding: const EdgeInsets.only(right: 4),
                     child: Text(
                       DateFormat('EEE, MMM d').format(now),
                       style: theme.textTheme.labelLarge
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ),
+                  if (widget.settings != null)
+                    IconButton(
+                      tooltip: 'Settings',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) =>
+                            SettingsScreen(settings: widget.settings!, store: widget.store),
+                      )),
+                    ),
                 ],
               ),
               if (open.isEmpty)
