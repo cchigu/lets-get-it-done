@@ -28,6 +28,29 @@ DateTime _atDefaultHour(DateTime d) => DateTime(d.year, d.month, d.day, kDefault
 DateTime? taskAnchor(Task t) =>
     anchorFor(t.schedule, dueAt: t.dueAt, hasTime: t.hasTime, rangeEnd: t.rangeEnd);
 
+/// The day "N days before" counts back from: the due day, or a range's last day.
+DateTime? dueDayFor(Schedule schedule, {DateTime? dueAt, DateTime? rangeEnd}) =>
+    switch (schedule) {
+      Schedule.due => dueAt == null ? null : dayOf(dueAt),
+      Schedule.range => rangeEnd == null ? null : dayOf(rangeEnd),
+      Schedule.none => null,
+    };
+
+/// When one reminder goes off for a task with these dates, or null if it
+/// can't (a relative reminder on a task with no date).
+DateTime? fireAt(Reminder r, Schedule schedule,
+    {DateTime? dueAt, bool hasTime = false, DateTime? rangeEnd}) {
+  if (r.at != null) return r.at;
+  if (r.isOnDay) {
+    final day = dueDayFor(schedule, dueAt: dueAt, rangeEnd: rangeEnd);
+    if (day == null) return null;
+    final m = r.minuteOfDay!;
+    return DateTime(day.year, day.month, day.day - r.daysBefore!, m ~/ 60, m % 60);
+  }
+  final anchor = anchorFor(schedule, dueAt: dueAt, hasTime: hasTime, rangeEnd: rangeEnd);
+  return anchor?.subtract(Duration(minutes: r.minutesBefore!));
+}
+
 class FireTime {
   FireTime(this.index, this.at, this.alarm);
   final int index;
@@ -37,13 +60,10 @@ class FireTime {
 
 /// When each of the task's reminders goes off (past ones included).
 List<FireTime> fireTimes(Task t) {
-  final anchor = taskAnchor(t);
   final out = <FireTime>[];
   for (var i = 0; i < t.reminders.length && i < kMaxReminders; i++) {
     final r = t.reminders[i];
-    final at = r.isRelative
-        ? anchor?.subtract(Duration(minutes: r.minutesBefore!))
-        : r.at;
+    final at = fireAt(r, t.schedule, dueAt: t.dueAt, hasTime: t.hasTime, rangeEnd: t.rangeEnd);
     if (at != null) out.add(FireTime(i, at, r.alarm));
   }
   return out;
@@ -55,32 +75,57 @@ List<FireTime> upcomingFireTimes(Task t, DateTime now) {
   return fireTimes(t).where((f) => f.at.isAfter(now)).toList();
 }
 
-/// Relative reminder choices offered for a schedule.
-List<int> presetMinutes(Schedule schedule, {required bool hasTime}) {
+/// Quick reminder choices offered for a schedule (more under "Custom").
+List<Reminder> presetReminders(Schedule schedule, {required bool hasTime}) {
   if (schedule == Schedule.none) return const [];
-  if (schedule == Schedule.due && hasTime) return const [0, 10, 30, 60, 1440, 2880, 10080];
-  return const [0, 1440, 2880, 10080];
+  if (schedule == Schedule.due && hasTime) {
+    return const [
+      Reminder.before(0),
+      Reminder.before(10),
+      Reminder.before(30),
+      Reminder.before(60),
+      Reminder.before(1440),
+    ];
+  }
+  const nine = kDefaultReminderHour * 60;
+  return const [Reminder.onDay(0, nine), Reminder.onDay(1, nine), Reminder.onDay(7, nine)];
 }
 
-String _span(int m) {
-  if (m % 10080 == 0) return m == 10080 ? '1 week' : '${m ~/ 10080} weeks';
-  if (m % 1440 == 0) return m == 1440 ? '1 day' : '${m ~/ 1440} days';
-  if (m % 60 == 0) return m == 60 ? '1 hour' : '${m ~/ 60} hours';
-  return '$m min';
+/// "1 day 2 hours", "45 min", "1 week".
+String spanLabel(int minutes) {
+  if (minutes > 0 && minutes % 10080 == 0) {
+    final w = minutes ~/ 10080;
+    return w == 1 ? '1 week' : '$w weeks';
+  }
+  final d = minutes ~/ 1440, h = (minutes % 1440) ~/ 60, m = minutes % 60;
+  return [
+    if (d > 0) d == 1 ? '1 day' : '$d days',
+    if (h > 0) h == 1 ? '1 hour' : '$h hours',
+    if (m > 0) '$m min',
+  ].join(' ');
 }
 
-/// e.g. "At due time", "1 day before", "On the day · 9 AM", "Dec 24 · 6:00 PM".
+String _clock(int minuteOfDay) =>
+    timeLabel(DateTime(2000, 1, 1, minuteOfDay ~/ 60, minuteOfDay % 60));
+
+/// e.g. "At due time", "1 day 2 hours before", "Day before · 8:00 PM",
+/// "Dec 24 · 6:00 PM".
 String reminderLabel(Reminder r, Schedule schedule, {required bool hasTime, required DateTime now}) {
-  if (!r.isRelative) {
-    return '${dayLabel(r.at!, now)} · ${timeLabel(r.at!)}';
+  if (r.at != null) return '${dayLabel(r.at!, now)} · ${timeLabel(r.at!)}';
+  final range = schedule == Schedule.range;
+  if (r.isOnDay) {
+    final d = r.daysBefore!;
+    final time = _clock(r.minuteOfDay!);
+    if (d == 0) return '${range ? 'On the last day' : 'On the day'} · $time';
+    final days = d == 1 ? (range ? '1 day' : 'Day') : (d % 7 == 0 ? spanLabel(d * 1440) : '$d days');
+    return '$days before${range ? ' the last day' : ''} · $time';
   }
   final m = r.minutesBefore!;
-  final timed = schedule == Schedule.due && hasTime;
-  if (timed) return m == 0 ? 'At due time' : '${_span(m)} before';
-  final hour = timeLabel(DateTime(2000, 1, 1, kDefaultReminderHour));
-  final range = schedule == Schedule.range;
-  if (m == 0) return '${range ? 'On the last day' : 'On the day'} · $hour';
-  return '${_span(m)} before${range ? ' the last day' : ''} · $hour';
+  if (schedule == Schedule.due && hasTime) return m == 0 ? 'At due time' : '${spanLabel(m)} before';
+  // Older all-day reminders (Milestone 2) counted back from 9 AM.
+  final time = _clock(kDefaultReminderHour * 60);
+  if (m == 0) return '${range ? 'On the last day' : 'On the day'} · $time';
+  return '${spanLabel(m)} before${range ? ' the last day' : ''} · $time';
 }
 
 /// Notification body: what's due and when, as seen at [at].

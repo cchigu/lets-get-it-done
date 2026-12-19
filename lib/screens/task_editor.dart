@@ -10,6 +10,7 @@ import '../models/reminder.dart';
 import '../models/task.dart';
 import '../services/notifications.dart';
 import '../services/system_channel.dart';
+import 'reminder_sheet.dart';
 import 'repeat_sheet.dart';
 
 enum EditorResult { saved, deleted }
@@ -238,18 +239,39 @@ class _TaskEditorState extends State<TaskEditor> {
     });
   }
 
-  Future<void> _toggleAlarm(int i) async {
-    final r = _reminders[i];
-    setState(() => _reminders[i] = r.withAlarm(!r.alarm));
-    if (!r.alarm && _tone == null) {
-      final d = await SystemChannel.defaultTone();
-      if (d != null && mounted) {
-        setState(() {
-          _tone = d.uri;
-          _toneTitle = d.title;
-        });
-      }
+  /// Alarm reminders need a tone: start with the phone's default.
+  Future<void> _ensureTone() async {
+    if (_tone != null || !_reminders.any((r) => r.alarm)) return;
+    final d = await SystemChannel.defaultTone();
+    if (d != null && mounted) {
+      setState(() {
+        _tone = d.uri;
+        _toneTitle = d.title;
+      });
     }
+  }
+
+  Future<ReminderResult?> _openReminderSheet([Reminder? initial]) => showReminderSheet(
+        context,
+        initial: initial,
+        schedule: _schedule,
+        dueAt: _dueAt,
+        hasTime: _hasTime,
+        rangeEnd: _schedule == Schedule.range ? _rangeEnd : null,
+        now: widget.now,
+      );
+
+  Future<void> _editReminder(int i) async {
+    final result = await _openReminderSheet(_reminders[i]);
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.delete) {
+        _reminders.removeAt(i);
+      } else {
+        _reminders[i] = result.reminder!;
+      }
+    });
+    await _ensureTone();
   }
 
   Future<void> _pickTone() async {
@@ -263,9 +285,8 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   Future<void> _addReminder() async {
-    final presets = presetMinutes(_schedule, hasTime: _hasTime)
-        .map(Reminder.before)
-        .where((r) => !_reminders.any((x) => x.minutesBefore == r.minutesBefore))
+    final presets = presetReminders(_schedule, hasTime: _hasTime)
+        .where((r) => !_reminders.any((x) => x.withAlarm(false) == r))
         .toList();
     final choice = await showModalBottomSheet<Object>(
       context: context,
@@ -280,8 +301,11 @@ class _TaskEditorState extends State<TaskEditor> {
                 onTap: () => Navigator.pop(context, r),
               ),
             ListTile(
-              leading: const Icon(Icons.edit_calendar_outlined),
-              title: const Text('Pick a date & time'),
+              leading: const Icon(Icons.tune),
+              title: const Text('Custom…'),
+              subtitle: Text(_anchor == null
+                  ? 'A date & time, as a notification or an alarm'
+                  : 'Days + hours before, a time of day, or an exact date; alarm or not'),
               onTap: () => Navigator.pop(context, 'custom'),
             ),
           ],
@@ -293,15 +317,10 @@ class _TaskEditorState extends State<TaskEditor> {
       setState(() => _reminders.add(choice));
       return;
     }
-    final day = await _pickDay(_anchor ?? dayOf(widget.now));
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: kDefaultReminderHour, minute: 0),
-    );
-    if (time == null) return;
-    setState(() => _reminders
-        .add(Reminder.at(DateTime(day.year, day.month, day.day, time.hour, time.minute))));
+    final result = await _openReminderSheet();
+    if (result?.reminder == null || !mounted) return;
+    setState(() => _reminders.add(result!.reminder!));
+    await _ensureTone();
   }
 
   @override
@@ -461,7 +480,7 @@ class _TaskEditorState extends State<TaskEditor> {
                       ),
                       label: Text(reminderLabel(_reminders[i], _schedule,
                           hasTime: _hasTime, now: now)),
-                      onPressed: () => _toggleAlarm(i),
+                      onPressed: () => _editReminder(i),
                       onDeleted: () => setState(() => _reminders.removeAt(i)),
                     ),
                 if (reminders.length < kMaxReminders)
@@ -476,7 +495,7 @@ class _TaskEditorState extends State<TaskEditor> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Tap a reminder to make it ring like an alarm.',
+                  'Tap a reminder to change it or make it ring like an alarm.',
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),

@@ -4,13 +4,14 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 
 ## Milestones
 1. **Core task list** – add / edit / complete / delete (swipe left, with undo); tasks with no date, a due day (+ optional time), or a date range; home screen grouped into Overdue · Today · Pending · Upcoming · Anytime · Done; saved on the phone ✅
-2. **Reminders & alarms** – any number of reminders per task (at due time, 10 min … 1 week before, or a custom date & time); tap a reminder to make it an **alarm** that rings your chosen tone until you respond, full screen over the lock screen, with Done / Snooze 10 min / Dismiss; **Can start early** shows a due task as Pending from a chosen day; finishing early cancels the rest; survives reboot ✅
+2. **Reminders & alarms** – any number of reminders per task: quick picks, or **Custom** – X days + Y hours + Z min before, N days before at a time of day (e.g. the day before at 8 PM), or an exact date; tap a reminder to change it or make it an **alarm** that rings your chosen tone until you respond, full screen over the lock screen, with Done / Snooze 10 min / Dismiss; **Can start early** shows a due task as Pending from a chosen day; finishing early cancels the rest; survives reboot ✅
 3. **Recurring tasks** – repeat every N days / weeks / months / years, on chosen weekdays, or N days after you finish it; optional end date; checking one off logs it under Done and moves it to its next date (missed dates are skipped), with Undo; **Skip this one** in the edit sheet; square checkboxes ✅
 4. **Range nudges + 6 AM digest** – pending range tasks send reminders; a 6:00 AM notification lists today's tasks
-5. **Lists** – grocery, to-buy and other lists, with lists nested inside lists
-6. **Home-screen widget** – pending and upcoming tasks at a glance
-7. **Firebase cloud sync** – sign in, tasks sync across devices
-8. **Polish** – app icon, splash screen, v1.0
+5. **Calendar & history** – month view; tap a day to see what's due and what was completed; **Export to CSV** (all tasks and completions, for Excel / Drive)
+6. **Lists** – grocery, to-buy and other lists, with lists nested inside lists
+7. **Home-screen widget** – pending and upcoming tasks at a glance
+8. **Firebase cloud sync** – sign in, tasks sync across devices and are backed up in the cloud
+9. **Polish** – app icon, splash screen, v1.0
 
 ## Run
 ```
@@ -32,6 +33,6 @@ lib/
   data/                  on-phone SQLite database + TaskStore
   logic/                 sections, date labels, when reminders fire, next repeat date
   services/              notifications + alarms, Kotlin bridge (tone picker)
-  screens/               home list, add/edit sheet, repeat picker, full-screen alarm
+  screens/               home list, add/edit sheet, reminder + repeat pickers, full-screen alarm
   widgets/               task row
 ```

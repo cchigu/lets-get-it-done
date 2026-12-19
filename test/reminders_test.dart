@@ -132,4 +132,30 @@ void main() {
     await store.toggleDone(rent);
     expect(sync.synced.map((t) => t.isDone), [false, true]);
   });
+
+  test('time-of-day reminders and combined spans', () {
+    final allDay = due(DateTime(2026, 12, 22), hasTime: false, reminders: const [
+      Reminder.onDay(0, 7 * 60 + 30), // on the day at 7:30 AM
+      Reminder.onDay(1, 20 * 60), // day before at 8 PM
+    ]);
+    expect(fireTimes(allDay).map((f) => f.at),
+        [DateTime(2026, 12, 22, 7, 30), DateTime(2026, 12, 21, 20)]);
+    // Works on timed tasks too: the morning of a 5 PM task.
+    final timed = due(DateTime(2026, 12, 22, 17), reminders: const [Reminder.onDay(0, 8 * 60)]);
+    expect(fireTimes(timed).single.at, DateTime(2026, 12, 22, 8));
+    // And moves with a repeating task (dates are relative).
+    expect(const Reminder.onDay(1, 600).isRelative, isTrue);
+
+    String l(Reminder r, {bool hasTime = true, Schedule s = Schedule.due}) =>
+        reminderLabel(r, s, hasTime: hasTime, now: now);
+    String t(int h, [int m = 0]) => timeLabel(DateTime(2000, 1, 1, h, m));
+    expect(l(const Reminder.before(1440 + 120)), '1 day 2 hours before');
+    expect(l(const Reminder.before(150)), '2 hours 30 min before');
+    expect(l(const Reminder.onDay(0, 450), hasTime: false), 'On the day · ${t(7, 30)}');
+    expect(l(const Reminder.onDay(1, 1200), hasTime: false), 'Day before · ${t(20)}');
+    expect(l(const Reminder.onDay(3, 540), hasTime: false), '3 days before · ${t(9)}');
+    expect(l(const Reminder.onDay(7, 540), s: Schedule.range), '1 week before the last day · ${t(9)}');
+    expect(Reminder.fromJson(const Reminder.onDay(2, 75, alarm: true).toJson()),
+        const Reminder.onDay(2, 75, alarm: true));
+  });
 }

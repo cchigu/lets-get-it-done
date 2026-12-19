@@ -151,8 +151,20 @@ void main() {
     expect(find.text('1 hour before'), findsOneWidget);
     expect(find.text('Alarm tone'), findsNothing);
 
+    // Tap a reminder: change it to 1 day 2 hours before, ringing as an alarm.
     await tester.tap(find.text('At due time'));
     await tester.pumpAndSettle();
+    expect(find.text('Reminder'), findsOneWidget);
+    for (final i in [0, 1, 1]) {
+      await tester.tap(find.byTooltip('More').at(i)); // +1 day, +1 hour, +1 hour
+      await tester.pump();
+    }
+    expect(find.textContaining('Goes off Mon, Dec 21'), findsOneWidget);
+    await tester.tap(find.text('Ring as alarm'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last); // the reminder sheet's
+    await tester.pumpAndSettle();
+    expect(find.text('1 day 2 hours before'), findsOneWidget);
     expect(find.byIcon(Icons.alarm), findsOneWidget);
     expect(find.text('Alarm tone'), findsOneWidget);
     expect(find.text('Phone default'), findsOneWidget);
@@ -160,7 +172,7 @@ void main() {
     // Switching to "No date" hides relative reminders (nothing to count from).
     await tester.tap(find.text('No date'));
     await tester.pumpAndSettle();
-    expect(find.text('At due time'), findsNothing);
+    expect(find.text('1 day 2 hours before'), findsNothing);
   });
 
   testWidgets('editor: pick a repeat and see square checkboxes', (tester) async {
