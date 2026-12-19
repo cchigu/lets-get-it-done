@@ -181,8 +181,13 @@ void main() {
     final path = '${dir.path}/upgrade.db';
     var db = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
     // Turn it back into a version 6 database with a few list items.
+    for (final t in AppDatabase.syncedTables) {
+      await db.execute('DROP TRIGGER ${t}_changed');
+    }
     await db.execute('DROP TABLE list_items');
     await db.execute('DROP TABLE past_lists');
+    await db.execute('ALTER TABLE tasks DROP COLUMN synced');
+    await db.execute('ALTER TABLE lists DROP COLUMN synced');
     await db.setVersion(6);
     final tasks = TaskStore(db);
     final groceryId = (await db.query('lists', where: "name = 'Groceries'")).single['id'] as String;

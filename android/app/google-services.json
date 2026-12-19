@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "302203832576",
+    "project_id": "lets-get-it-done-app",
+    "storage_bucket": "lets-get-it-done-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:302203832576:android:c3eb3451a14de8a4d0cbe5",
+        "android_client_info": {
+          "package_name": "com.cchigu.lets_get_it_done"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "302203832576-t663a8evis3uehsholpur6rr1gtvv7is.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cchigu.lets_get_it_done",
+            "certificate_hash": "0a04597d25fe4a1ee4f3a80dc7bca986a1a6f3dd"
+          }
+        },
+        {
+          "client_id": "302203832576-pn0n0pmi7nso1k1u3ud97nc7rooee9pe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfa4VvdgKXXCKIA5vCQG6hlq82_PdnGDQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "302203832576-pn0n0pmi7nso1k1u3ud97nc7rooee9pe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

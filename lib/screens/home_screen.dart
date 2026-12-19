@@ -10,6 +10,7 @@ import '../logic/labels.dart';
 import '../logic/sections.dart';
 import '../models/task.dart';
 import '../widgets/task_tile.dart';
+import '../services/cloud.dart';
 import 'settings_screen.dart';
 import 'task_editor.dart';
 
@@ -19,12 +20,14 @@ class HomeScreen extends StatefulWidget {
     required this.store,
     this.settings,
     this.lists,
+    this.cloud,
     this.clock = DateTime.now,
   });
 
   final TaskStore store;
   final SettingsStore? settings;
   final ListStore? lists;
+  final Cloud? cloud;
   final DateTime Function() clock;
 
   @override
@@ -116,7 +119,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) =>
                             SettingsScreen(
-                                settings: widget.settings!, store: widget.store, lists: widget.lists),
+                                settings: widget.settings!,
+                                store: widget.store,
+                                lists: widget.lists,
+                                cloud: widget.cloud),
                       )),
                     ),
                 ],

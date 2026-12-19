@@ -179,7 +179,7 @@ class TaskStore extends ChangeNotifier {
   Future<void> undo(Completion c) async {
     final logged = c.logged;
     if (logged != null) await save(logged.copyWith(deleted: true));
-    await save(c.before);
+    await save(c.before.copyWith()); // as it was, stamped now so it syncs
   }
 
   Future<void> delete(Task task) => save(task.copyWith(deleted: true));

@@ -26,12 +26,13 @@ class ListStore extends ChangeNotifier implements ListMemory {
     final rows = await _db.query('lists', orderBy: 'position, created_at');
     _lists = rows.map(TaskList.fromRow).toList();
     _remembered.clear();
-    for (final m in (await _db.query('list_items')).map(RememberedItem.fromRow)) {
+    for (final m in (await _db.query('list_items', where: 'deleted = 0'))
+        .map(RememberedItem.fromRow)) {
       final forList = _remembered.putIfAbsent(m.listId, () => {});
       final had = forList[m.key];
       if (had == null || m.uses > had.uses) forList[m.key] = m;
     }
-    _past = (await _db.query('past_lists', orderBy: 'created_at DESC'))
+    _past = (await _db.query('past_lists', where: 'deleted = 0', orderBy: 'created_at DESC'))
         .map(PastList.fromRow)
         .toList();
     notifyListeners();
@@ -56,8 +57,11 @@ class ListStore extends ChangeNotifier implements ListMemory {
   /// Stops suggesting an item (e.g. a typo).
   Future<void> forget(String listId, String title) async {
     final key = itemKey(title);
-    _remembered[listId]?.remove(key);
-    await _db.delete('list_items', where: 'list_id = ? AND key = ?', whereArgs: [listId, key]);
+    final item = _remembered[listId]?.remove(key);
+    if (item != null) {
+      await _db.insert('list_items', item.toRow(deleted: true),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
     notifyListeners();
   }
 
@@ -89,7 +93,8 @@ class ListStore extends ChangeNotifier implements ListMemory {
   }
 
   Future<void> deletePastList(PastList past) async {
-    await _db.delete('past_lists', where: 'id = ?', whereArgs: [past.id]);
+    await _db.insert('past_lists', past.toRow(deleted: true),
+        conflictAlgorithm: ConflictAlgorithm.replace);
     _past.removeWhere((p) => p.id == past.id);
     notifyListeners();
   }
@@ -173,10 +178,13 @@ class ListStore extends ChangeNotifier implements ListMemory {
     for (final l in all.where((l) => ids.contains(l.id)).toList()) {
       await save(l.copyWith(deleted: true));
     }
+    final now = DateTime.now().millisecondsSinceEpoch;
     for (final id in ids) {
       _remembered.remove(id);
-      await _db.delete('list_items', where: 'list_id = ?', whereArgs: [id]);
-      await _db.delete('past_lists', where: 'list_id = ?', whereArgs: [id]);
+      for (final table in ['list_items', 'past_lists']) {
+        await _db.update(table, {'deleted': 1, 'updated_at': now},
+            where: 'list_id = ? AND deleted = 0', whereArgs: [id]);
+      }
     }
     _past.removeWhere((p) => ids.contains(p.listId));
     notifyListeners();

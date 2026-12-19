@@ -3,17 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../data/list_store.dart';
 import '../data/settings_store.dart';
 import '../data/task_store.dart';
+import '../services/cloud.dart';
 import 'calendar_screen.dart';
 import 'home_screen.dart';
 import 'list_screen.dart';
 
 /// Bottom tabs: Tasks, Lists, Calendar.
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.store, this.settings, this.lists});
+  const Shell({super.key, required this.store, this.settings, this.lists, this.cloud});
 
   final TaskStore store;
   final SettingsStore? settings;
   final ListStore? lists;
+  final Cloud? cloud;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -28,7 +30,11 @@ class _ShellState extends State<Shell> {
       body: IndexedStack(
         index: _tab,
         children: [
-          HomeScreen(store: widget.store, settings: widget.settings, lists: widget.lists),
+          HomeScreen(
+              store: widget.store,
+              settings: widget.settings,
+              lists: widget.lists,
+              cloud: widget.cloud),
           if (widget.lists != null) ListsScreen(tasks: widget.store, lists: widget.lists!),
           CalendarScreen(store: widget.store, lists: widget.lists),
         ],

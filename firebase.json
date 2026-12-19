@@ -1,0 +1,24 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "lets-get-it-done-app",
+          "appId": "1:302203832576:android:c3eb3451a14de8a4d0cbe5",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "lets-get-it-done-app",
+          "configurations": {
+            "android": "1:302203832576:android:c3eb3451a14de8a4d0cbe5"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

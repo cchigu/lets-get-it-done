@@ -5,7 +5,7 @@ import 'package:uuid/uuid.dart';
 /// Opens the on-phone database. Each milestone that needs new columns
 /// bumps [version] and adds a step in [_upgrade].
 class AppDatabase {
-  static const version = 7;
+  static const version = 8;
 
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
     final f = factory ?? databaseFactory;
@@ -118,5 +118,32 @@ class AppDatabase {
         GROUP BY list_id, lower(trim(title))
       ''');
     }
+    if (from < 8) {
+      // Milestone 8: cloud sync. Every synced table gets updated_at + deleted
+      // (deletions sync as deleted = 1) and a synced flag: 0 = changed here
+      // and not uploaded yet. New rows start at 0; the triggers below set it
+      // back to 0 whenever a synced row is changed here. Rows coming from the
+      // cloud are written with INSERT OR REPLACE and synced = 1, which fires
+      // no update trigger.
+      await db.execute('ALTER TABLE tasks ADD COLUMN synced INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE lists ADD COLUMN synced INTEGER NOT NULL DEFAULT 0');
+      for (final table in ['list_items', 'past_lists']) {
+        await db.execute('ALTER TABLE $table ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0');
+        await db.execute('ALTER TABLE $table ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0');
+        await db.execute('ALTER TABLE $table ADD COLUMN synced INTEGER NOT NULL DEFAULT 0');
+      }
+      await db.execute('UPDATE list_items SET updated_at = last_used');
+      await db.execute('UPDATE past_lists SET updated_at = created_at');
+      for (final table in syncedTables) {
+        await db.execute('''
+          CREATE TRIGGER ${table}_changed AFTER UPDATE ON $table
+          WHEN OLD.synced = 1 AND NEW.synced = 1
+          BEGIN UPDATE $table SET synced = 0 WHERE rowid = NEW.rowid; END
+        ''');
+      }
+    }
   }
+
+  /// Tables that sync to the cloud.
+  static const syncedTables = ['tasks', 'lists', 'list_items', 'past_lists'];
 }

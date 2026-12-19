@@ -4,15 +4,21 @@ import '../data/list_store.dart';
 import '../data/settings_store.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
+import '../services/cloud.dart';
 import '../services/export.dart';
 import '../services/notifications.dart';
+import 'account_section.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.settings, required this.store, this.lists});
+  const SettingsScreen(
+      {super.key, required this.settings, required this.store, this.lists, this.cloud});
 
   final SettingsStore settings;
   final TaskStore store;
   final ListStore? lists;
+
+  /// Sign-in and sync. Null when Firebase isn't available (tests).
+  final Cloud? cloud;
 
   String _clock(int minuteOfDay) =>
       timeLabel(DateTime(2000, 1, 1, minuteOfDay ~/ 60, minuteOfDay % 60));
@@ -50,6 +56,10 @@ class SettingsScreen extends StatelessWidget {
           final s = settings.value;
           return ListView(
             children: [
+              if (cloud != null) ...[
+                header('Sync & backup'),
+                AccountSection(cloud: cloud!),
+              ],
               header('Morning summary'),
               SwitchListTile(
                 title: const Text('Daily summary'),

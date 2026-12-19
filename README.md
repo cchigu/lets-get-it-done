@@ -10,7 +10,7 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 5. **Calendar & history** – Tasks / Calendar tabs; month view (swipe between months) with dots for due, overdue and completed days, future dates of repeating tasks included; tap a day for what's due, pending and done, + adds a task on that day; **Clear** now keeps finished tasks in the history; **Export to CSV** (calendar toolbar or Settings) shares every task and completion to Drive, email, etc. ✅
 6. **Lists** – Lists tab with Groceries and To buy to start; lists inside lists (any depth, with icons); quick-add box (type, Enter, next); checked items drop to a Checked group with Clear; items are full tasks (dates, reminders, repeats) and dated ones also show on the Tasks tab (tagged with the list) and calendar; move any task into or out of a list from its edit sheet; CSV export includes the list; every list **remembers what's been on it** – tap a suggestion under the add box to add it again (most-used first, filters as you type, hold to stop suggesting); **Clear** saves the whole list to **Past lists** (clock icon) – open one, tick what you need and add it back in one tap ✅
 7. **Home-screen widget** – today's date and what's left to do, then Overdue · Today · Pending · Upcoming · Anytime (resizable, scrolls); tick a box to check a task off without opening the app (repeating tasks move on); tap a task to edit it, + to add one; Material You colors, light or dark with the phone; rolls over at midnight and turns timed tasks red when they're late, even if the app isn't opened (Android 12+) ✅
-8. **Firebase cloud sync** – sign in, tasks sync across devices and are backed up in the cloud
+8. **Firebase cloud sync** – Settings › Sync & backup › **Sign in with Google**; tasks, lists, remembered items and past lists are backed up to Firestore and sync live between phones; works offline and catches up when back online (the newest change wins, deletions sync too); signing in on a phone that already has tasks merges them with the cloud; signing out keeps everything on the phone; reminders for tasks added on another phone are scheduled here too. Each account can only reach its own data (Firestore rules) ✅
 9. **Polish** – app icon, splash screen, v1.0
 
 ## Run
@@ -18,6 +18,8 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 flutter pub get
 flutter run --release   # phone plugged in with USB debugging on
 ```
+Firebase project: `lets-get-it-done-app` (config in `lib/firebase_options.dart`, `android/app/google-services.json`; Firestore rules in `firestore.rules`, deploy with `firebase deploy --only firestore:rules`). Google sign-in needs the build's signing key (SHA-1) registered in the Firebase project; release builds use the debug key, which is registered.
+
 Needs Flutter 3.47 or newer (compiles against Android SDK 37; Gradle downloads it if missing).
 
 The first time you save a task with a reminder, allow notifications. For alarms, Android may open a settings page: turn on **Full screen notifications** for the app so alarms can take over the lock screen. On Samsung, setting the app's battery use to **Unrestricted** keeps reminders on time.
@@ -32,9 +34,9 @@ lib/
   models/recurrence.dart how a task repeats
   models/task_list.dart  a list (can sit inside another list)
   models/list_memory.dart remembered items, past lists, suggestions
-  data/                  on-phone SQLite database, TaskStore, ListStore, settings
+  data/                  on-phone SQLite database, TaskStore, ListStore, settings, sync engine
   logic/                 sections, labels, reminder times, repeats, summary + nudges, calendar
-  services/              notifications + alarms, CSV export, home-screen widget, Kotlin bridge (tone picker)
+  services/              notifications + alarms, CSV export, home-screen widget, sign-in + Firestore, Kotlin bridge (tone picker)
   screens/               tabs, home list, lists, past lists, calendar, add/edit sheet, reminder + repeat pickers, alarm, settings
   widgets/               task row
 android/app/src/main/kotlin/…/TaskWidget.kt   the widget (draws what lib/logic/widget_data.dart sends)

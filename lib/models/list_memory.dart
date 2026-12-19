@@ -26,12 +26,14 @@ class RememberedItem {
   RememberedItem used(String title, DateTime at) =>
       RememberedItem(listId: listId, title: title.trim(), uses: uses + 1, lastUsed: at);
 
-  Map<String, Object?> toRow() => {
+  Map<String, Object?> toRow({bool deleted = false}) => {
         'list_id': listId,
         'key': key,
         'title': title,
         'uses': uses,
         'last_used': lastUsed.millisecondsSinceEpoch,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+        'deleted': deleted ? 1 : 0,
       };
 
   static RememberedItem fromRow(Map<String, Object?> r) => RememberedItem(
@@ -68,11 +70,13 @@ class PastList {
 
   int get checkedCount => items.where((i) => i.checked).length;
 
-  Map<String, Object?> toRow() => {
+  Map<String, Object?> toRow({bool deleted = false}) => {
         'id': id,
         'list_id': listId,
         'created_at': createdAt.millisecondsSinceEpoch,
         'items': jsonEncode([for (final i in items) i.toJson()]),
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+        'deleted': deleted ? 1 : 0,
       };
 
   static PastList fromRow(Map<String, Object?> r) => PastList(

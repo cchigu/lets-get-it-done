@@ -1,15 +1,19 @@
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_database.dart';
 import 'data/list_store.dart';
 import 'data/settings_store.dart';
+import 'data/sync_engine.dart';
 import 'data/task_store.dart';
+import 'firebase_options.dart';
 import 'screens/alarm_screen.dart';
 import 'screens/shell.dart';
 import 'screens/task_editor.dart';
+import 'services/cloud.dart';
 import 'services/home_widget.dart';
 import 'services/notifications.dart';
 import 'theme.dart';
@@ -44,6 +48,26 @@ Future<void> main() async {
     // Older phones: fall back to the default accent.
   }
 
+  // Milestone 8: back up and sync while signed in.
+  Cloud? cloud;
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    final sync = SyncEngine(db);
+    sync.onPulled = (tables) async {
+      // Changes from another phone: show them, and set up their reminders here.
+      if (tables.contains('tasks')) await store.load();
+      if (tables.any((t) => t != 'tasks')) await lists.load();
+      if (tables.contains('tasks')) {
+        unawaited(notifications.resyncAll(store.tasks).catchError((_) {}));
+      }
+    };
+    store.addListener(sync.changed);
+    lists.addListener(sync.changed);
+    cloud = Cloud(sync);
+  } catch (_) {
+    // No Firebase: the app works as before, on this phone only.
+  }
+
   final homeWidget = HomeWidget.instance;
   final widgetLaunch = await homeWidget.takeLaunch();
 
@@ -56,6 +80,7 @@ Future<void> main() async {
     launchAlarm: launchAlarm,
     widgetLaunches: homeWidget.launches,
     widgetLaunch: widgetLaunch,
+    cloud: cloud,
   ));
 
   // Keep the home-screen widget showing the current tasks.
@@ -76,6 +101,7 @@ class LetsGetItDoneApp extends StatefulWidget {
     this.launchAlarm,
     this.widgetLaunches,
     this.widgetLaunch,
+    this.cloud,
   });
 
   final TaskStore store;
@@ -88,6 +114,9 @@ class LetsGetItDoneApp extends StatefulWidget {
   /// Taps on the home-screen widget: open a task, or add one.
   final Stream<WidgetLaunch>? widgetLaunches;
   final WidgetLaunch? widgetLaunch;
+
+  /// Sign-in and sync; null without Firebase (tests).
+  final Cloud? cloud;
 
   @override
   State<LetsGetItDoneApp> createState() => _LetsGetItDoneAppState();
@@ -154,7 +183,8 @@ class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
       themeMode: ThemeMode.system,
       theme: buildTheme(Brightness.light, widget.accent),
       darkTheme: buildTheme(Brightness.dark, widget.accent),
-      home: Shell(store: widget.store, settings: widget.settings, lists: widget.lists),
+      home: Shell(
+          store: widget.store, settings: widget.settings, lists: widget.lists, cloud: widget.cloud),
     );
   }
 }
