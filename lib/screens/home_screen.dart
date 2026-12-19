@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/task_store.dart';
+import '../logic/labels.dart';
 import '../logic/sections.dart';
 import '../models/task.dart';
 import '../widgets/task_tile.dart';
@@ -47,6 +48,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openEditor([Task? task]) async {
     final result = await showTaskEditor(context, widget.store, task: task, now: widget.clock());
     if (result == EditorResult.deleted && task != null) _deleted(task);
+  }
+
+  Future<void> _toggle(Task task) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final c = await widget.store.toggleDone(task);
+    final next = c.next;
+    if (next == null) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(
+      content: Text('Done · next ${nextLabel(next, widget.clock())}'),
+      action: SnackBarAction(label: 'Undo', onPressed: () => widget.store.undo(c)),
+    ));
   }
 
   void _deleted(Task task) {
@@ -137,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         task: t,
         now: now,
         overdue: kind == SectionKind.overdue,
-        onToggle: () => widget.store.toggleDone(t),
+        onToggle: () => _toggle(t),
         onTap: () => _openEditor(t),
         onDismissed: () {
           widget.store.delete(t);

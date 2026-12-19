@@ -42,3 +42,10 @@ String? subtitleFor(Task t, DateTime now) {
       };
   }
 }
+
+/// When a repeating task comes back, e.g. "Tue", "Tomorrow · 9:00 AM".
+String nextLabel(Task t, DateTime now) {
+  final d = t.schedule == Schedule.range ? t.rangeStart! : t.dueAt!;
+  final day = dayLabel(d, now);
+  return t.schedule == Schedule.due && t.hasTime ? '$day · ${timeLabel(d)}' : day;
+}

@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
 import '../logic/reminder_times.dart';
+import '../logic/repeat.dart';
 import '../logic/sections.dart';
+import '../models/recurrence.dart';
 import '../models/reminder.dart';
 import '../models/task.dart';
 import '../services/notifications.dart';
 import '../services/system_channel.dart';
+import 'repeat_sheet.dart';
 
 enum EditorResult { saved, deleted }
 
@@ -49,6 +52,7 @@ class _TaskEditorState extends State<TaskEditor> {
   late List<Reminder> _reminders;
   String? _tone;
   String? _toneTitle;
+  Recurrence? _recurrence;
   late bool _showNotes;
 
   bool get _editing => widget.task != null;
@@ -70,6 +74,7 @@ class _TaskEditorState extends State<TaskEditor> {
     _reminders = [...?t?.reminders];
     _tone = t?.alarmTone;
     _toneTitle = t?.alarmToneTitle;
+    _recurrence = t?.recurrence;
     _title.addListener(() => setState(() {}));
   }
 
@@ -105,6 +110,7 @@ class _TaskEditorState extends State<TaskEditor> {
     final startEarly =
         isDue && _startEarly != null && dayOf(_startEarly!).isBefore(_dueDay) ? _startEarly : null;
     final reminders = _validReminders;
+    final recurrence = _schedule == Schedule.none ? null : _normalisedRecurrence();
 
     if (reminders.isNotEmpty && widget.store.reminders != null) {
       await Notifications.instance.ensurePermissions(alarm: reminders.any((r) => r.alarm));
@@ -124,6 +130,7 @@ class _TaskEditorState extends State<TaskEditor> {
         reminderList: reminders,
         alarmTone: _tone,
         alarmToneTitle: _toneTitle,
+        recurrence: recurrence,
       );
     } else {
       await widget.store.save(existing.copyWith(
@@ -139,9 +146,63 @@ class _TaskEditorState extends State<TaskEditor> {
         reminders: reminders,
         alarmTone: _tone,
         alarmToneTitle: _toneTitle,
+        recurrence: recurrence,
+        clearRecurrence: recurrence == null,
       ));
     }
     if (mounted) Navigator.pop(context, EditorResult.saved);
+  }
+
+  /// The repeat pattern to save. For "every week on Mon, Thu" the due day is
+  /// moved forward to the first picked weekday if it isn't one already.
+  Recurrence? _normalisedRecurrence() {
+    var r = _recurrence;
+    if (r == null) return null;
+    final day = _schedule == Schedule.range ? _rangeStart : _dueDay;
+    if (r.freq == Freq.monthly || r.freq == Freq.yearly) {
+      final original = widget.task?.schedule == Schedule.range
+          ? widget.task?.rangeStart
+          : widget.task?.dueAt;
+      // Re-aim the month day if the date was changed here.
+      if (r.monthDay == null || original == null || dayOf(original) != day) {
+        r = r.copyWith(monthDay: day.day);
+      }
+    }
+    if (_schedule == Schedule.range) return r.copyWith(weekdays: const {});
+    if (r.freq == Freq.weekly && r.weekdays.isNotEmpty && !r.weekdays.contains(_dueDay.weekday)) {
+      var d = _dueDay;
+      while (!r.weekdays.contains(d.weekday)) {
+        d = DateTime(d.year, d.month, d.day + 1);
+      }
+      if (_startEarly != null) {
+        final shift = d.difference(_dueDay).inDays;
+        _startEarly = DateTime(_startEarly!.year, _startEarly!.month, _startEarly!.day + shift);
+      }
+      _dueDay = d;
+    }
+    return r;
+  }
+
+  Future<void> _pickRepeat() async {
+    final choice = await showRepeatSheet(
+      context,
+      current: _recurrence,
+      day: _schedule == Schedule.range ? _rangeStart : _dueDay,
+      isRange: _schedule == Schedule.range,
+      now: widget.now,
+    );
+    if (choice != null && mounted) setState(() => _recurrence = choice.recurrence);
+  }
+
+  Future<void> _skip() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final next = await widget.store.skip(widget.task!);
+    if (!mounted) return;
+    Navigator.pop(context, EditorResult.saved);
+    if (next != null) {
+      messenger?.showSnackBar(
+          SnackBar(content: Text('Skipped · next ${nextLabel(next, widget.now)}')));
+    }
   }
 
   Future<void> _delete() async {
@@ -369,6 +430,17 @@ class _TaskEditorState extends State<TaskEditor> {
                   ),
                 ],
               ),
+            if (_schedule != Schedule.none)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: InputChip(
+                  avatar: const Icon(Icons.repeat, size: 18),
+                  label: Text(_recurrence == null ? 'Repeat' : repeatLabel(_recurrence!)),
+                  onPressed: _pickRepeat,
+                  onDeleted:
+                      _recurrence == null ? null : () => setState(() => _recurrence = null),
+                ),
+              ),
             const SizedBox(height: 16),
             Text('Reminders',
                 style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
@@ -425,6 +497,12 @@ class _TaskEditorState extends State<TaskEditor> {
                     tooltip: 'Delete',
                     onPressed: _delete,
                     icon: Icon(Icons.delete_outline, color: scheme.error),
+                  ),
+                if (_editing && widget.task!.repeats && !widget.task!.isDone)
+                  TextButton.icon(
+                    onPressed: _skip,
+                    icon: const Icon(Icons.skip_next_outlined),
+                    label: const Text('Skip this one'),
                   ),
                 const Spacer(),
                 FilledButton(

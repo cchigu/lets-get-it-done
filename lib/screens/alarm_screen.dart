@@ -68,7 +68,7 @@ class AlarmScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 56,
                     child: FilledButton.icon(
-                      onPressed: () => _finish(context, store.toggleDone),
+                      onPressed: () => _finish(context, (t) => store.complete(t)),
                       icon: const Icon(Icons.check),
                       label: const Text('Done'),
                     ),

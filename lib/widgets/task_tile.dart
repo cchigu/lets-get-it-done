@@ -49,7 +49,7 @@ class TaskTile extends StatelessWidget {
                 onPressed: onToggle,
                 tooltip: done ? 'Mark not done' : 'Mark done',
                 icon: Icon(
-                  done ? Icons.check_circle : Icons.radio_button_unchecked,
+                  done ? Icons.check_box : Icons.check_box_outline_blank,
                   color: done ? scheme.primary : scheme.outline,
                 ),
               ),
@@ -80,6 +80,11 @@ class TaskTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!done && task.repeats)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Icon(Icons.repeat, size: 16, color: scheme.outline),
+                ),
               if (!done && upcomingFireTimes(task, now).isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(right: 12),

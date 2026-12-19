@@ -162,4 +162,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('At due time'), findsNothing);
   });
+
+  testWidgets('editor: pick a repeat and see square checkboxes', (tester) async {
+    final db = await tester.runAsync(freshDb);
+    final store = TaskStore(db!);
+    final t = await tester.runAsync(() => store.add(
+          title: 'Standup', schedule: Schedule.due, dueAt: DateTime(2026, 12, 21)));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: TaskEditor(store: store, task: t, now: now)),
+    ));
+    await tester.tap(find.text('Repeat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekdays'));
+    await tester.pumpAndSettle();
+    expect(find.text('Every weekday'), findsOneWidget); // summary line in the sheet
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Every weekday'), findsOneWidget); // now on the chip
+
+    await tester.pumpWidget(LetsGetItDoneApp(store: store));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_box_outline_blank), findsOneWidget);
+  });
 }

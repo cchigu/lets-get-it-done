@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 /// Opens the on-phone database. Each milestone that needs new columns
 /// bumps [version] and adds a step in [_upgrade].
 class AppDatabase {
-  static const version = 2;
+  static const version = 3;
 
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
     final f = factory ?? databaseFactory;
@@ -45,6 +45,11 @@ class AppDatabase {
       await db.execute("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT '[]'");
       await db.execute('ALTER TABLE tasks ADD COLUMN alarm_tone TEXT');
       await db.execute('ALTER TABLE tasks ADD COLUMN alarm_tone_title TEXT');
+    }
+    if (from < 3) {
+      // Milestone 3: repeating tasks.
+      await db.execute('ALTER TABLE tasks ADD COLUMN recurrence TEXT');
+      await db.execute('ALTER TABLE tasks ADD COLUMN series_id TEXT');
     }
   }
 }

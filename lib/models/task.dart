@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'recurrence.dart';
 import 'reminder.dart';
 
 /// How a task is scheduled.
@@ -29,6 +30,8 @@ class Task {
     this.reminders = const [],
     this.alarmTone,
     this.alarmToneTitle,
+    this.recurrence,
+    this.seriesId,
     this.completedAt,
     required this.createdAt,
     required this.updatedAt,
@@ -63,6 +66,12 @@ class Task {
   final String? alarmTone;
   final String? alarmToneTitle;
 
+  /// How it repeats (due and range tasks only). Null = one-off.
+  final Recurrence? recurrence;
+
+  /// For a finished copy of a repeating task: the repeating task's id.
+  final String? seriesId;
+
   final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -72,6 +81,7 @@ class Task {
 
   bool get isDone => completedAt != null;
   bool get hasAlarm => reminders.any((r) => r.alarm);
+  bool get repeats => recurrence != null && schedule != Schedule.none;
 
   Task copyWith({
     String? title,
@@ -86,6 +96,9 @@ class Task {
     List<Reminder>? reminders,
     String? alarmTone,
     String? alarmToneTitle,
+    Recurrence? recurrence,
+    bool clearRecurrence = false,
+    String? seriesId,
     DateTime? completedAt,
     bool clearCompleted = false,
     bool clearDates = false,
@@ -106,6 +119,8 @@ class Task {
       reminders: reminders ?? this.reminders,
       alarmTone: alarmTone ?? this.alarmTone,
       alarmToneTitle: alarmToneTitle ?? this.alarmToneTitle,
+      recurrence: clearRecurrence ? null : (recurrence ?? this.recurrence),
+      seriesId: seriesId ?? this.seriesId,
       completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
@@ -127,6 +142,8 @@ class Task {
         'reminders': jsonEncode([for (final r in reminders) r.toJson()]),
         'alarm_tone': alarmTone,
         'alarm_tone_title': alarmToneTitle,
+        'recurrence': recurrence == null ? null : jsonEncode(recurrence!.toJson()),
+        'series_id': seriesId,
         'completed_at': completedAt?.millisecondsSinceEpoch,
         'created_at': createdAt.millisecondsSinceEpoch,
         'updated_at': updatedAt.millisecondsSinceEpoch,
@@ -154,6 +171,10 @@ class Task {
       ],
       alarmTone: r['alarm_tone'] as String?,
       alarmToneTitle: r['alarm_tone_title'] as String?,
+      recurrence: r['recurrence'] == null
+          ? null
+          : Recurrence.fromJson(jsonDecode(r['recurrence'] as String) as Map<String, dynamic>),
+      seriesId: r['series_id'] as String?,
       completedAt: ms(r['completed_at']),
       createdAt: ms(r['created_at'])!,
       updatedAt: ms(r['updated_at'])!,

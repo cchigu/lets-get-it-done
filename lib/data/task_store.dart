@@ -2,12 +2,28 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../logic/repeat.dart';
+import '../models/recurrence.dart';
 import '../models/reminder.dart';
 import '../models/task.dart';
 
 /// Keeps a task's scheduled notifications in step with the task.
 abstract interface class ReminderSync {
   Future<void> sync(Task task);
+}
+
+/// What checking off a task did, so it can be undone.
+class Completion {
+  Completion(this.before, {this.logged, this.next});
+
+  /// The task as it was.
+  final Task before;
+
+  /// For a repeating task: the finished copy shown under Done.
+  final Task? logged;
+
+  /// For a repeating task: the task moved to its next date.
+  final Task? next;
 }
 
 /// Holds every task in memory and writes changes to the database.
@@ -43,6 +59,7 @@ class TaskStore extends ChangeNotifier {
     List<Reminder> reminderList = const [],
     String? alarmTone,
     String? alarmToneTitle,
+    Recurrence? recurrence,
   }) async {
     final now = DateTime.now();
     final task = Task(
@@ -58,6 +75,7 @@ class TaskStore extends ChangeNotifier {
       reminders: reminderList,
       alarmTone: alarmTone,
       alarmToneTitle: alarmToneTitle,
+      recurrence: recurrence,
       createdAt: now,
       updatedAt: now,
     );
@@ -78,9 +96,58 @@ class TaskStore extends ChangeNotifier {
 
   Task? byId(String id) => _tasks.where((t) => t.id == id).firstOrNull;
 
-  Future<void> toggleDone(Task task) => save(task.isDone
-      ? task.copyWith(clearCompleted: true)
-      : task.copyWith(completedAt: DateTime.now()));
+  /// Checks a task off, or un-checks it if it was done.
+  Future<Completion> toggleDone(Task task, {DateTime? at}) async {
+    if (task.isDone) {
+      await save(task.copyWith(clearCompleted: true));
+      return Completion(task);
+    }
+    return complete(task, at: at);
+  }
+
+  /// Marks a task done. A repeating task leaves a finished copy under Done
+  /// and moves on to its next date.
+  Future<Completion> complete(Task task, {DateTime? at}) async {
+    final now = at ?? DateTime.now();
+    final next = task.repeats ? nextOccurrence(task, now) : null;
+    if (next == null) {
+      await save(task.copyWith(completedAt: now));
+      return Completion(task);
+    }
+    final logged = Task(
+      id: _uuid.v4(),
+      title: task.title,
+      notes: task.notes,
+      listId: task.listId,
+      schedule: task.schedule,
+      dueAt: task.dueAt,
+      hasTime: task.hasTime,
+      startAt: task.startAt,
+      rangeStart: task.rangeStart,
+      rangeEnd: task.rangeEnd,
+      seriesId: task.id,
+      completedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _db.insert('tasks', logged.toRow());
+    _tasks.add(logged);
+    await save(next);
+    return Completion(task, logged: logged, next: next);
+  }
+
+  /// Moves a repeating task to its next date without marking it done.
+  Future<Task?> skip(Task task, {DateTime? at}) async {
+    final next = task.repeats ? nextOccurrence(task, at ?? DateTime.now()) : null;
+    if (next != null) await save(next);
+    return next;
+  }
+
+  Future<void> undo(Completion c) async {
+    final logged = c.logged;
+    if (logged != null) await save(logged.copyWith(deleted: true));
+    await save(c.before);
+  }
 
   Future<void> delete(Task task) => save(task.copyWith(deleted: true));
 
