@@ -1,0 +1,134 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lets_get_it_done/data/app_database.dart';
+import 'package:lets_get_it_done/data/task_store.dart';
+import 'package:lets_get_it_done/logic/labels.dart';
+import 'package:lets_get_it_done/logic/sections.dart';
+import 'package:lets_get_it_done/main.dart';
+import 'package:lets_get_it_done/models/task.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+final now = DateTime(2026, 12, 19, 14, 30); // Saturday
+
+Task task(String title,
+    {Schedule s = Schedule.none,
+    DateTime? due,
+    bool hasTime = false,
+    DateTime? start,
+    DateTime? end,
+    DateTime? done}) {
+  return Task(
+    id: title,
+    title: title,
+    schedule: s,
+    dueAt: due,
+    hasTime: hasTime,
+    rangeStart: start,
+    rangeEnd: end,
+    completedAt: done,
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+/// A brand-new empty database for each test.
+Future<Database> freshDb() async {
+  sqfliteFfiInit();
+  await databaseFactoryFfi.deleteDatabase(inMemoryDatabasePath);
+  return AppDatabase.open(factory: databaseFactoryFfi, path: inMemoryDatabasePath);
+}
+
+void main() {
+  group('sections', () {
+    test('due tasks', () {
+      expect(sectionFor(task('a', s: Schedule.due, due: DateTime(2026, 12, 19)), now),
+          SectionKind.today);
+      expect(
+          sectionFor(
+              task('b', s: Schedule.due, due: DateTime(2026, 12, 19, 9), hasTime: true), now),
+          SectionKind.overdue);
+      expect(
+          sectionFor(
+              task('c', s: Schedule.due, due: DateTime(2026, 12, 19, 18), hasTime: true), now),
+          SectionKind.today);
+      expect(sectionFor(task('d', s: Schedule.due, due: DateTime(2026, 12, 18)), now),
+          SectionKind.overdue);
+      expect(sectionFor(task('e', s: Schedule.due, due: DateTime(2026, 12, 22)), now),
+          SectionKind.upcoming);
+    });
+
+    test('range tasks show as pending inside the range', () {
+      final pending = task('r',
+          s: Schedule.range, start: DateTime(2026, 12, 15), end: DateTime(2026, 12, 21));
+      expect(sectionFor(pending, now), SectionKind.pending);
+      expect(subtitleFor(pending, now), 'Pending · due by Mon');
+      expect(
+          sectionFor(
+              task('f', s: Schedule.range, start: DateTime(2026, 12, 20), end: DateTime(2026, 12, 25)),
+              now),
+          SectionKind.upcoming);
+      expect(
+          sectionFor(
+              task('g', s: Schedule.range, start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 18)),
+              now),
+          SectionKind.overdue);
+    });
+
+    test('order and empty sections', () {
+      final s = buildSections([
+        task('later', s: Schedule.due, due: DateTime(2026, 12, 19, 20), hasTime: true),
+        task('sooner', s: Schedule.due, due: DateTime(2026, 12, 19, 16), hasTime: true),
+        task('whenever'),
+        task('finished', done: now),
+      ], now);
+      expect(s.map((x) => x.kind),
+          [SectionKind.today, SectionKind.anytime, SectionKind.done]);
+      expect(s.first.tasks.map((t) => t.title), ['sooner', 'later']);
+    });
+  });
+
+  group('store', () {
+    late TaskStore store;
+    setUp(() async {
+      sqfliteFfiInit();
+      final db = await freshDb();
+      store = TaskStore(db);
+      await store.load();
+    });
+
+    test('add, complete, delete, undo, persists', () async {
+      final t = await store.add(title: '  Buy milk ');
+      expect(store.tasks.single.title, 'Buy milk');
+      await store.toggleDone(store.tasks.single);
+      expect(store.tasks.single.isDone, isTrue);
+      await store.delete(store.tasks.single);
+      expect(store.tasks, isEmpty);
+      await store.restore(t.copyWith(completedAt: now));
+      await store.load(); // re-read from the database
+      expect(store.tasks.single.isDone, isTrue);
+    });
+  });
+
+  testWidgets('add a task from the home screen', (tester) async {
+    sqfliteFfiInit();
+    final db = await tester.runAsync(freshDb);
+    final store = TaskStore(db!);
+    await tester.runAsync(store.load);
+
+    await tester.pumpWidget(LetsGetItDoneApp(store: store));
+    await tester.pump();
+    expect(find.text("Let's get it done."), findsWidgets);
+    expect(find.textContaining('Nothing to do yet'), findsOneWidget);
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Call mom');
+    await tester.pump();
+    await tester.tap(find.text('Add'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(find.text('Call mom'), findsOneWidget);
+    expect(find.text('Anytime  1'), findsOneWidget);
+  });
+}

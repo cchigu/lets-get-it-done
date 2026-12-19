@@ -1,0 +1,43 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// Opens the on-phone database. Each milestone that needs new columns
+/// bumps [version] and adds a step in [_upgrade].
+class AppDatabase {
+  static const version = 1;
+
+  static Future<Database> open({DatabaseFactory? factory, String? path}) async {
+    final f = factory ?? databaseFactory;
+    final dbPath = path ?? p.join(await f.getDatabasesPath(), 'lets_get_it_done.db');
+    return f.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: version,
+        onCreate: (db, v) => _upgrade(db, 0, v),
+        onUpgrade: _upgrade,
+      ),
+    );
+  }
+
+  static Future<void> _upgrade(Database db, int from, int to) async {
+    if (from < 1) {
+      await db.execute('''
+        CREATE TABLE tasks (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          notes TEXT NOT NULL DEFAULT '',
+          list_id TEXT,
+          schedule TEXT NOT NULL,
+          due_at INTEGER,
+          has_time INTEGER NOT NULL DEFAULT 0,
+          range_start INTEGER,
+          range_end INTEGER,
+          completed_at INTEGER,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          deleted INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+    }
+  }
+}
