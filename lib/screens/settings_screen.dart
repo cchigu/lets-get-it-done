@@ -7,6 +7,7 @@ import '../logic/labels.dart';
 import '../services/cloud.dart';
 import '../services/export.dart';
 import '../services/notifications.dart';
+import '../version.dart';
 import 'account_section.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -122,6 +123,12 @@ class SettingsScreen extends StatelessWidget {
                         const SnackBar(content: Text('Alarm in 10 seconds. Lock your phone now.')));
                   }
                 },
+              ),
+              header('About'),
+              ListTile(
+                leading: Image.asset('assets/icon.png', width: 40, height: 40),
+                title: const Text("Let's get it done."),
+                subtitle: Text('Version $appVersion', style: TextStyle(color: muted)),
               ),
             ],
           );
