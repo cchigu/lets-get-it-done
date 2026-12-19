@@ -2,8 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/task_store.dart';
 import '../logic/labels.dart';
+import '../logic/reminder_times.dart';
 import '../logic/sections.dart';
+import '../models/reminder.dart';
 import '../models/task.dart';
+import '../services/notifications.dart';
+import '../services/system_channel.dart';
 
 enum EditorResult { saved, deleted }
 
@@ -39,8 +43,12 @@ class _TaskEditorState extends State<TaskEditor> {
   late Schedule _schedule;
   late DateTime _dueDay;
   TimeOfDay? _dueTime;
+  DateTime? _startEarly;
   late DateTime _rangeStart;
   late DateTime _rangeEnd;
+  late List<Reminder> _reminders;
+  String? _tone;
+  String? _toneTitle;
   late bool _showNotes;
 
   bool get _editing => widget.task != null;
@@ -56,8 +64,12 @@ class _TaskEditorState extends State<TaskEditor> {
     _schedule = t?.schedule ?? Schedule.none;
     _dueDay = t?.dueAt != null ? dayOf(t!.dueAt!) : today;
     _dueTime = (t?.hasTime ?? false) ? TimeOfDay.fromDateTime(t!.dueAt!) : null;
+    _startEarly = t?.startAt;
     _rangeStart = t?.rangeStart != null ? dayOf(t!.rangeStart!) : today;
     _rangeEnd = t?.rangeEnd != null ? dayOf(t!.rangeEnd!) : today.add(const Duration(days: 6));
+    _reminders = [...?t?.reminders];
+    _tone = t?.alarmTone;
+    _toneTitle = t?.alarmToneTitle;
     _title.addListener(() => setState(() {}));
   }
 
@@ -68,6 +80,8 @@ class _TaskEditorState extends State<TaskEditor> {
     super.dispose();
   }
 
+  bool get _hasTime => _schedule == Schedule.due && _dueTime != null;
+
   DateTime? get _dueAt {
     if (_schedule != Schedule.due) return null;
     final t = _dueTime;
@@ -76,10 +90,26 @@ class _TaskEditorState extends State<TaskEditor> {
         : DateTime(_dueDay.year, _dueDay.month, _dueDay.day, t.hour, t.minute);
   }
 
+  DateTime? get _anchor => anchorFor(_schedule,
+      dueAt: _dueAt, hasTime: _hasTime, rangeEnd: _schedule == Schedule.range ? _rangeEnd : null);
+
+  /// Relative reminders only make sense when the task has a date.
+  List<Reminder> get _validReminders =>
+      _reminders.where((r) => !r.isRelative || _anchor != null).toList();
+
   Future<void> _save() async {
     final title = _title.text.trim();
     if (title.isEmpty) return;
     final isRange = _schedule == Schedule.range;
+    final isDue = _schedule == Schedule.due;
+    final startEarly =
+        isDue && _startEarly != null && dayOf(_startEarly!).isBefore(_dueDay) ? _startEarly : null;
+    final reminders = _validReminders;
+
+    if (reminders.isNotEmpty && widget.store.reminders != null) {
+      await Notifications.instance.ensurePermissions(alarm: reminders.any((r) => r.alarm));
+    }
+
     final existing = widget.task;
     if (existing == null) {
       await widget.store.add(
@@ -87,9 +117,13 @@ class _TaskEditorState extends State<TaskEditor> {
         notes: _notes.text,
         schedule: _schedule,
         dueAt: _dueAt,
-        hasTime: _dueTime != null && _schedule == Schedule.due,
+        hasTime: _hasTime,
+        startAt: startEarly,
         rangeStart: isRange ? _rangeStart : null,
         rangeEnd: isRange ? _rangeEnd : null,
+        reminderList: reminders,
+        alarmTone: _tone,
+        alarmToneTitle: _toneTitle,
       );
     } else {
       await widget.store.save(existing.copyWith(
@@ -98,9 +132,13 @@ class _TaskEditorState extends State<TaskEditor> {
         schedule: _schedule,
         clearDates: true,
         dueAt: _dueAt,
-        hasTime: _dueTime != null && _schedule == Schedule.due,
+        hasTime: _hasTime,
+        startAt: startEarly,
         rangeStart: isRange ? _rangeStart : null,
         rangeEnd: isRange ? _rangeEnd : null,
+        reminders: reminders,
+        alarmTone: _tone,
+        alarmToneTitle: _toneTitle,
       ));
     }
     if (mounted) Navigator.pop(context, EditorResult.saved);
@@ -111,22 +149,108 @@ class _TaskEditorState extends State<TaskEditor> {
     if (mounted) Navigator.pop(context, EditorResult.deleted);
   }
 
-  Future<DateTime?> _pickDay(DateTime initial, {DateTime? first}) {
+  Future<DateTime?> _pickDay(DateTime initial, {DateTime? first, DateTime? last}) {
     final today = dayOf(widget.now);
     final earliest = first ?? (initial.isBefore(today) ? initial : today);
+    final latest = last ?? today.add(const Duration(days: 365 * 5));
+    var start = initial.isBefore(earliest) ? earliest : initial;
+    if (start.isAfter(latest)) start = latest;
     return showDatePicker(
       context: context,
-      initialDate: initial.isBefore(earliest) ? earliest : initial,
+      initialDate: start,
       firstDate: earliest,
-      lastDate: today.add(const Duration(days: 365 * 5)),
+      lastDate: latest,
     );
+  }
+
+  Future<void> _pickTime() async {
+    final t = await showTimePicker(
+      context: context,
+      initialTime: _dueTime ?? const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (t == null) return;
+    setState(() {
+      final first = _dueTime == null;
+      _dueTime = t;
+      // Setting a time usually means "remind me then".
+      if (first && _reminders.isEmpty) _reminders.add(const Reminder.before(0));
+    });
+  }
+
+  Future<void> _toggleAlarm(int i) async {
+    final r = _reminders[i];
+    setState(() => _reminders[i] = r.withAlarm(!r.alarm));
+    if (!r.alarm && _tone == null) {
+      final d = await SystemChannel.defaultTone();
+      if (d != null && mounted) {
+        setState(() {
+          _tone = d.uri;
+          _toneTitle = d.title;
+        });
+      }
+    }
+  }
+
+  Future<void> _pickTone() async {
+    final picked = await SystemChannel.pickTone(current: _tone);
+    if (picked != null && mounted) {
+      setState(() {
+        _tone = picked.uri;
+        _toneTitle = picked.title;
+      });
+    }
+  }
+
+  Future<void> _addReminder() async {
+    final presets = presetMinutes(_schedule, hasTime: _hasTime)
+        .map(Reminder.before)
+        .where((r) => !_reminders.any((x) => x.minutesBefore == r.minutesBefore))
+        .toList();
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final r in presets)
+              ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: Text(reminderLabel(r, _schedule, hasTime: _hasTime, now: widget.now)),
+                onTap: () => Navigator.pop(context, r),
+              ),
+            ListTile(
+              leading: const Icon(Icons.edit_calendar_outlined),
+              title: const Text('Pick a date & time'),
+              onTap: () => Navigator.pop(context, 'custom'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice is Reminder) {
+      setState(() => _reminders.add(choice));
+      return;
+    }
+    final day = await _pickDay(_anchor ?? dayOf(widget.now));
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: kDefaultReminderHour, minute: 0),
+    );
+    if (time == null) return;
+    setState(() => _reminders
+        .add(Reminder.at(DateTime(day.year, day.month, day.day, time.hour, time.minute))));
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final now = widget.now;
     final canSave = _title.text.trim().isNotEmpty;
+    final reminders = _validReminders;
+    final anyAlarm = reminders.any((r) => r.alarm);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 16),
@@ -151,10 +275,7 @@ class _TaskEditorState extends State<TaskEditor> {
                 controller: _notes,
                 maxLines: null,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Notes',
-                  border: InputBorder.none,
-                ),
+                decoration: const InputDecoration(hintText: 'Notes', border: InputBorder.none),
               )
             else
               Align(
@@ -184,6 +305,7 @@ class _TaskEditorState extends State<TaskEditor> {
             if (_schedule == Schedule.due)
               Wrap(
                 spacing: 8,
+                runSpacing: 4,
                 children: [
                   ActionChip(
                     avatar: const Icon(Icons.event, size: 18),
@@ -197,13 +319,25 @@ class _TaskEditorState extends State<TaskEditor> {
                     avatar: const Icon(Icons.schedule, size: 18),
                     label: Text(_dueTime == null ? 'Add time' : _dueTime!.format(context)),
                     onDeleted: _dueTime == null ? null : () => setState(() => _dueTime = null),
-                    onPressed: () async {
-                      final t = await showTimePicker(
-                        context: context,
-                        initialTime: _dueTime ?? const TimeOfDay(hour: 9, minute: 0),
-                      );
-                      if (t != null) setState(() => _dueTime = t);
-                    },
+                    onPressed: _pickTime,
+                  ),
+                  InputChip(
+                    avatar: const Icon(Icons.play_arrow_outlined, size: 18),
+                    label: Text(_startEarly == null
+                        ? 'Can start early'
+                        : 'Start ${dayLabel(_startEarly!, now)}'),
+                    onDeleted:
+                        _startEarly == null ? null : () => setState(() => _startEarly = null),
+                    // Only possible when it's due after today.
+                    onPressed: !_dueDay.isAfter(dayOf(now))
+                        ? null
+                        : () async {
+                            final today = dayOf(now);
+                            final before = _dueDay.subtract(const Duration(days: 1));
+                            final d = await _pickDay(_startEarly ?? today,
+                                first: today, last: before);
+                            if (d != null) setState(() => _startEarly = d);
+                          },
                   ),
                 ],
               ),
@@ -236,13 +370,61 @@ class _TaskEditorState extends State<TaskEditor> {
                 ],
               ),
             const SizedBox(height: 16),
+            Text('Reminders',
+                style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (var i = 0; i < _reminders.length; i++)
+                  if (!_reminders[i].isRelative || _anchor != null)
+                    InputChip(
+                      key: ValueKey('reminder-$i'),
+                      selected: _reminders[i].alarm,
+                      showCheckmark: false,
+                      avatar: Icon(
+                        _reminders[i].alarm ? Icons.alarm : Icons.notifications_none,
+                        size: 18,
+                      ),
+                      label: Text(reminderLabel(_reminders[i], _schedule,
+                          hasTime: _hasTime, now: now)),
+                      onPressed: () => _toggleAlarm(i),
+                      onDeleted: () => setState(() => _reminders.removeAt(i)),
+                    ),
+                if (reminders.length < kMaxReminders)
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 18),
+                    label: const Text('Add'),
+                    onPressed: _addReminder,
+                  ),
+              ],
+            ),
+            if (reminders.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Tap a reminder to make it ring like an alarm.',
+                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            if (anyAlarm)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.music_note_outlined),
+                title: const Text('Alarm tone'),
+                subtitle: Text(_toneTitle ?? 'Phone default'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _pickTone,
+              ),
+            const SizedBox(height: 12),
             Row(
               children: [
                 if (_editing)
                   IconButton(
                     tooltip: 'Delete',
                     onPressed: _delete,
-                    icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+                    icon: Icon(Icons.delete_outline, color: scheme.error),
                   ),
                 const Spacer(),
                 FilledButton(

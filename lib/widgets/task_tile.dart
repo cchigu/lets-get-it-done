@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/labels.dart';
+import '../logic/reminder_times.dart';
 import '../models/task.dart';
 
 class TaskTile extends StatelessWidget {
@@ -79,6 +80,17 @@ class TaskTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!done && upcomingFireTimes(task, now).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Icon(
+                    upcomingFireTimes(task, now).any((f) => f.alarm)
+                        ? Icons.alarm
+                        : Icons.notifications_none,
+                    size: 16,
+                    color: scheme.outline,
+                  ),
+                ),
               if (task.notes.isNotEmpty && !done)
                 Padding(
                   padding: const EdgeInsets.only(right: 12),

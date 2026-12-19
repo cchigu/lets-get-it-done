@@ -24,6 +24,10 @@ String? subtitleFor(Task t, DateTime now) {
       return null;
     case Schedule.due:
       final day = dayLabel(t.dueAt!, now);
+      if (sectionFor(t, now) == SectionKind.pending) {
+        final time = t.hasTime ? ' · ${timeLabel(t.dueAt!)}' : '';
+        return 'Pending · due $day$time';
+      }
       if (!t.hasTime) return day == 'Today' ? null : day;
       final time = timeLabel(t.dueAt!);
       return day == 'Today' ? time : '$day · $time';

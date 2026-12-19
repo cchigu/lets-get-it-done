@@ -4,7 +4,7 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 
 ## Milestones
 1. **Core task list** – add / edit / complete / delete (swipe left, with undo); tasks with no date, a due day (+ optional time), or a date range; home screen grouped into Overdue · Today · Pending · Upcoming · Anytime · Done; saved on the phone ✅
-2. **Reminders & alarms** – notification at a set time; alarm-style reminder that rings a tone you pick per task (full screen, even on the lock screen); survives reboot
+2. **Reminders & alarms** – any number of reminders per task (at due time, 10 min … 1 week before, or a custom date & time); tap a reminder to make it an **alarm** that rings your chosen tone until you respond, full screen over the lock screen, with Done / Snooze 10 min / Dismiss; **Can start early** shows a due task as Pending from a chosen day; finishing early cancels the rest; survives reboot ✅
 3. **Recurring tasks** – repeat every N days / weeks / months or on chosen weekdays
 4. **Range nudges + 6 AM digest** – pending range tasks send reminders; a 6:00 AM notification lists today's tasks
 5. **Lists** – grocery, to-buy and other lists, with lists nested inside lists
@@ -17,7 +17,9 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 flutter pub get
 flutter run --release   # phone plugged in with USB debugging on
 ```
-Needs Flutter 3.47 or newer.
+Needs Flutter 3.47 or newer (compiles against Android SDK 37; Gradle downloads it if missing).
+
+The first time you save a task with a reminder, allow notifications. For alarms, Android may open a settings page: turn on **Full screen notifications** for the app so alarms can take over the lock screen. On Samsung, setting the app's battery use to **Unrestricted** keeps reminders on time.
 
 ## Layout
 ```
@@ -25,8 +27,10 @@ lib/
   main.dart              app start, theme follows the phone
   theme.dart             colors (pure black dark mode for OLED)
   models/task.dart       the Task and how it's stored
+  models/reminder.dart   one reminder (relative or fixed time, alarm or not)
   data/                  on-phone SQLite database + TaskStore
-  logic/                 which section a task goes in, date labels
-  screens/               home list, add/edit sheet
+  logic/                 sections, date labels, when reminders fire
+  services/              notifications + alarms, Kotlin bridge (tone picker)
+  screens/               home list, add/edit sheet, full-screen alarm
   widgets/               task row
 ```

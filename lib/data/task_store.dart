@@ -2,13 +2,22 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/reminder.dart';
 import '../models/task.dart';
+
+/// Keeps a task's scheduled notifications in step with the task.
+abstract interface class ReminderSync {
+  Future<void> sync(Task task);
+}
 
 /// Holds every task in memory and writes changes to the database.
 class TaskStore extends ChangeNotifier {
-  TaskStore(this._db);
+  TaskStore(this._db, {this.reminders});
 
   final Database _db;
+
+  /// Null in tests and before notifications are set up.
+  ReminderSync? reminders;
   static const _uuid = Uuid();
 
   List<Task> _tasks = [];
@@ -30,6 +39,10 @@ class TaskStore extends ChangeNotifier {
     bool hasTime = false,
     DateTime? rangeStart,
     DateTime? rangeEnd,
+    DateTime? startAt,
+    List<Reminder> reminderList = const [],
+    String? alarmTone,
+    String? alarmToneTitle,
   }) async {
     final now = DateTime.now();
     final task = Task(
@@ -41,12 +54,17 @@ class TaskStore extends ChangeNotifier {
       hasTime: hasTime,
       rangeStart: rangeStart,
       rangeEnd: rangeEnd,
+      startAt: startAt,
+      reminders: reminderList,
+      alarmTone: alarmTone,
+      alarmToneTitle: alarmToneTitle,
       createdAt: now,
       updatedAt: now,
     );
     await _db.insert('tasks', task.toRow());
     _tasks.add(task);
     notifyListeners();
+    await reminders?.sync(task);
     return task;
   }
 
@@ -55,7 +73,10 @@ class TaskStore extends ChangeNotifier {
     final i = _tasks.indexWhere((t) => t.id == task.id);
     if (i >= 0) _tasks[i] = task;
     notifyListeners();
+    await reminders?.sync(task);
   }
+
+  Task? byId(String id) => _tasks.where((t) => t.id == id).firstOrNull;
 
   Future<void> toggleDone(Task task) => save(task.isDone
       ? task.copyWith(clearCompleted: true)

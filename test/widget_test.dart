@@ -4,7 +4,9 @@ import 'package:lets_get_it_done/data/task_store.dart';
 import 'package:lets_get_it_done/logic/labels.dart';
 import 'package:lets_get_it_done/logic/sections.dart';
 import 'package:lets_get_it_done/main.dart';
+import 'package:lets_get_it_done/models/reminder.dart';
 import 'package:lets_get_it_done/models/task.dart';
+import 'package:lets_get_it_done/screens/task_editor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -124,11 +126,40 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Call mom');
     await tester.pump();
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
     expect(find.text('Call mom'), findsOneWidget);
     expect(find.text('Anytime  1'), findsOneWidget);
+  });
+
+  testWidgets('editor: reminders turn into alarms and show the tone', (tester) async {
+    final db = await tester.runAsync(freshDb);
+    final store = TaskStore(db!);
+    final t = await tester.runAsync(() => store.add(
+          title: 'Dentist',
+          schedule: Schedule.due,
+          dueAt: DateTime(2026, 12, 22, 15),
+          hasTime: true,
+          reminderList: const [Reminder.before(0), Reminder.before(60)],
+        ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: TaskEditor(store: store, task: t, now: now)),
+    ));
+    expect(find.text('At due time'), findsOneWidget);
+    expect(find.text('1 hour before'), findsOneWidget);
+    expect(find.text('Alarm tone'), findsNothing);
+
+    await tester.tap(find.text('At due time'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.alarm), findsOneWidget);
+    expect(find.text('Alarm tone'), findsOneWidget);
+    expect(find.text('Phone default'), findsOneWidget);
+
+    // Switching to "No date" hides relative reminders (nothing to count from).
+    await tester.tap(find.text('No date'));
+    await tester.pumpAndSettle();
+    expect(find.text('At due time'), findsNothing);
   });
 }

@@ -30,7 +30,12 @@ SectionKind sectionFor(Task t, DateTime now) {
       final due = t.dueAt!;
       final dueDay = dayOf(due);
       if (dueDay.isBefore(today)) return SectionKind.overdue;
-      if (dueDay.isAfter(today)) return SectionKind.upcoming;
+      if (dueDay.isAfter(today)) {
+        // Can be started early: pending from the start day until it's due.
+        final start = t.startAt;
+        if (start != null && !dayOf(start).isAfter(today)) return SectionKind.pending;
+        return SectionKind.upcoming;
+      }
       if (t.hasTime && due.isBefore(now)) return SectionKind.overdue;
       return SectionKind.today;
     case Schedule.range:

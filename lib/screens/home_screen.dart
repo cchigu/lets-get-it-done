@@ -27,13 +27,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Re-sort once a minute so tasks slide into Overdue on time.
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    // Once a minute: re-sort so tasks slide into Overdue on time, and pick up
+    // anything marked Done from a notification.
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => widget.store.load());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) setState(() {});
+    if (state == AppLifecycleState.resumed) widget.store.load();
   }
 
   @override

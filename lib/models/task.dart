@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'reminder.dart';
+
 /// How a task is scheduled.
 enum Schedule {
   /// No date: do it whenever.
@@ -19,8 +23,12 @@ class Task {
     this.schedule = Schedule.none,
     this.dueAt,
     this.hasTime = false,
+    this.startAt,
     this.rangeStart,
     this.rangeEnd,
+    this.reminders = const [],
+    this.alarmTone,
+    this.alarmToneTitle,
     this.completedAt,
     required this.createdAt,
     required this.updatedAt,
@@ -40,9 +48,20 @@ class Task {
   final DateTime? dueAt;
   final bool hasTime;
 
+  /// For [Schedule.due]: optional first day it can be done. From then until
+  /// the due day it shows as Pending.
+  final DateTime? startAt;
+
   /// For [Schedule.range]: first and last day it can be done (inclusive).
   final DateTime? rangeStart;
   final DateTime? rangeEnd;
+
+  final List<Reminder> reminders;
+
+  /// Ringtone URI (Android content://) for alarm reminders, and its name.
+  /// Null = the phone's default alarm tone.
+  final String? alarmTone;
+  final String? alarmToneTitle;
 
   final DateTime? completedAt;
   final DateTime createdAt;
@@ -52,6 +71,7 @@ class Task {
   final bool deleted;
 
   bool get isDone => completedAt != null;
+  bool get hasAlarm => reminders.any((r) => r.alarm);
 
   Task copyWith({
     String? title,
@@ -60,8 +80,12 @@ class Task {
     Schedule? schedule,
     DateTime? dueAt,
     bool? hasTime,
+    DateTime? startAt,
     DateTime? rangeStart,
     DateTime? rangeEnd,
+    List<Reminder>? reminders,
+    String? alarmTone,
+    String? alarmToneTitle,
     DateTime? completedAt,
     bool clearCompleted = false,
     bool clearDates = false,
@@ -76,8 +100,12 @@ class Task {
       schedule: schedule ?? this.schedule,
       dueAt: clearDates ? dueAt : (dueAt ?? this.dueAt),
       hasTime: hasTime ?? this.hasTime,
+      startAt: clearDates ? startAt : (startAt ?? this.startAt),
       rangeStart: clearDates ? rangeStart : (rangeStart ?? this.rangeStart),
       rangeEnd: clearDates ? rangeEnd : (rangeEnd ?? this.rangeEnd),
+      reminders: reminders ?? this.reminders,
+      alarmTone: alarmTone ?? this.alarmTone,
+      alarmToneTitle: alarmToneTitle ?? this.alarmToneTitle,
       completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
@@ -93,8 +121,12 @@ class Task {
         'schedule': schedule.name,
         'due_at': dueAt?.millisecondsSinceEpoch,
         'has_time': hasTime ? 1 : 0,
+        'start_at': startAt?.millisecondsSinceEpoch,
         'range_start': rangeStart?.millisecondsSinceEpoch,
         'range_end': rangeEnd?.millisecondsSinceEpoch,
+        'reminders': jsonEncode([for (final r in reminders) r.toJson()]),
+        'alarm_tone': alarmTone,
+        'alarm_tone_title': alarmToneTitle,
         'completed_at': completedAt?.millisecondsSinceEpoch,
         'created_at': createdAt.millisecondsSinceEpoch,
         'updated_at': updatedAt.millisecondsSinceEpoch,
@@ -104,6 +136,7 @@ class Task {
   static Task fromRow(Map<String, Object?> r) {
     DateTime? ms(Object? v) =>
         v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
+    final reminderJson = (r['reminders'] as String?) ?? '[]';
     return Task(
       id: r['id'] as String,
       title: r['title'] as String,
@@ -112,8 +145,15 @@ class Task {
       schedule: Schedule.values.byName(r['schedule'] as String),
       dueAt: ms(r['due_at']),
       hasTime: r['has_time'] == 1,
+      startAt: ms(r['start_at']),
       rangeStart: ms(r['range_start']),
       rangeEnd: ms(r['range_end']),
+      reminders: [
+        for (final j in jsonDecode(reminderJson) as List)
+          Reminder.fromJson(j as Map<String, dynamic>),
+      ],
+      alarmTone: r['alarm_tone'] as String?,
+      alarmToneTitle: r['alarm_tone_title'] as String?,
       completedAt: ms(r['completed_at']),
       createdAt: ms(r['created_at'])!,
       updatedAt: ms(r['updated_at'])!,
