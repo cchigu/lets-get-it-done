@@ -7,7 +7,7 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 2. **Reminders & alarms** – any number of reminders per task: quick picks, or **Custom** – X days + Y hours + Z min before, N days before at a time of day (e.g. the day before at 8 PM), or an exact date; tap a reminder to change it or make it an **alarm** that rings your chosen tone until you respond, full screen over the lock screen, with Done / Snooze 10 min / Dismiss; **Can start early** shows a due task as Pending from a chosen day; finishing early cancels the rest; survives reboot ✅
 3. **Recurring tasks** – repeat every N days / weeks / months / years, on chosen weekdays, or N days after you finish it; optional end date; checking one off logs it under Done and moves it to its next date (missed dates are skipped), with Undo; **Skip this one** in the edit sheet; square checkboxes ✅
 4. **Morning summary + pending nudges** – a 6:00 AM notification listing today's tasks (with times), overdue and pending ones; pending tasks (ranges, or started early) get a daily nudge (per-task switch, on by default); **Settings** (gear icon) for both times and test buttons for a reminder and an alarm ✅
-5. **Calendar & history** – month view; tap a day to see what's due and what was completed; **Export to CSV** (all tasks and completions, for Excel / Drive)
+5. **Calendar & history** – Tasks / Calendar tabs; month view (swipe between months) with dots for due, overdue and completed days, future dates of repeating tasks included; tap a day for what's due, pending and done, + adds a task on that day; **Clear** now keeps finished tasks in the history; **Export to CSV** (calendar toolbar or Settings) shares every task and completion to Drive, email, etc. ✅
 6. **Lists** – grocery, to-buy and other lists, with lists nested inside lists
 7. **Home-screen widget** – pending and upcoming tasks at a glance
 8. **Firebase cloud sync** – sign in, tasks sync across devices and are backed up in the cloud
@@ -31,8 +31,8 @@ lib/
   models/reminder.dart   one reminder (relative or fixed time, alarm or not)
   models/recurrence.dart how a task repeats
   data/                  on-phone SQLite database, TaskStore, settings
-  logic/                 sections, labels, reminder times, next repeat date, summary + nudges
-  services/              notifications + alarms, Kotlin bridge (tone picker)
-  screens/               home list, add/edit sheet, reminder + repeat pickers, alarm, settings
+  logic/                 sections, labels, reminder times, repeats, summary + nudges, calendar
+  services/              notifications + alarms, CSV export, Kotlin bridge (tone picker)
+  screens/               tabs, home list, calendar, add/edit sheet, reminder + repeat pickers, alarm, settings
   widgets/               task row
 ```

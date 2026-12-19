@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/settings_store.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
+import '../services/export.dart';
 import '../services/notifications.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -75,6 +76,16 @@ class SettingsScreen extends StatelessWidget {
                   final m = await _pickTime(context, s.nudgeMinute);
                   if (m != null) await _update(s.copyWith(nudgeMinute: m));
                 },
+              ),
+              header('Your data'),
+              ListTile(
+                leading: const Icon(Icons.ios_share),
+                title: const Text('Export to CSV'),
+                subtitle: Text(
+                  'Every task and completion, for Excel or Google Sheets. Share to Drive, email…',
+                  style: TextStyle(color: muted),
+                ),
+                onTap: () => shareCsv(store.history),
               ),
               header('Try it'),
               ListTile(

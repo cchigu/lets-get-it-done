@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 /// Opens the on-phone database. Each milestone that needs new columns
 /// bumps [version] and adds a step in [_upgrade].
 class AppDatabase {
-  static const version = 4;
+  static const version = 5;
 
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
     final f = factory ?? databaseFactory;
@@ -55,6 +55,10 @@ class AppDatabase {
       // Milestone 4: daily nudges while pending, app settings.
       await db.execute('ALTER TABLE tasks ADD COLUMN nudge INTEGER NOT NULL DEFAULT 0');
       await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    }
+    if (from < 5) {
+      // Milestone 5: "Clear" hides finished tasks but keeps them for history.
+      await db.execute('ALTER TABLE tasks ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
     }
   }
 }

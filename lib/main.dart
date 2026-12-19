@@ -7,7 +7,7 @@ import 'data/app_database.dart';
 import 'data/settings_store.dart';
 import 'data/task_store.dart';
 import 'screens/alarm_screen.dart';
-import 'screens/home_screen.dart';
+import 'screens/shell.dart';
 import 'services/notifications.dart';
 import 'theme.dart';
 
@@ -109,7 +109,7 @@ class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
       themeMode: ThemeMode.system,
       theme: buildTheme(Brightness.light, widget.accent),
       darkTheme: buildTheme(Brightness.dark, widget.accent),
-      home: HomeScreen(store: widget.store, settings: widget.settings),
+      home: Shell(store: widget.store, settings: widget.settings),
     );
   }
 }

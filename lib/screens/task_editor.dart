@@ -21,21 +21,31 @@ Future<EditorResult?> showTaskEditor(
   TaskStore store, {
   Task? task,
   required DateTime now,
+  DateTime? initialDay,
 }) {
   return showModalBottomSheet<EditorResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => TaskEditor(store: store, task: task, now: now),
+    builder: (_) => TaskEditor(store: store, task: task, now: now, initialDay: initialDay),
   );
 }
 
 class TaskEditor extends StatefulWidget {
-  const TaskEditor({super.key, required this.store, this.task, required this.now});
+  const TaskEditor({
+    super.key,
+    required this.store,
+    this.task,
+    required this.now,
+    this.initialDay,
+  });
 
   final TaskStore store;
   final Task? task;
   final DateTime now;
+
+  /// For a new task added from the calendar: due on this day.
+  final DateTime? initialDay;
 
   @override
   State<TaskEditor> createState() => _TaskEditorState();
@@ -67,8 +77,9 @@ class _TaskEditorState extends State<TaskEditor> {
     _title = TextEditingController(text: t?.title ?? '');
     _notes = TextEditingController(text: t?.notes ?? '');
     _showNotes = (t?.notes ?? '').isNotEmpty;
-    _schedule = t?.schedule ?? Schedule.none;
-    _dueDay = t?.dueAt != null ? dayOf(t!.dueAt!) : today;
+    final initialDay = widget.initialDay;
+    _schedule = t?.schedule ?? (initialDay != null ? Schedule.due : Schedule.none);
+    _dueDay = t?.dueAt != null ? dayOf(t!.dueAt!) : (initialDay ?? today);
     _dueTime = (t?.hasTime ?? false) ? TimeOfDay.fromDateTime(t!.dueAt!) : null;
     _startEarly = t?.startAt;
     _rangeStart = t?.rangeStart != null ? dayOf(t!.rangeStart!) : today;

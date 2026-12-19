@@ -41,8 +41,12 @@ class TaskStore extends ChangeNotifier {
 
   List<Task> _tasks = [];
 
-  /// All tasks that are not deleted.
-  List<Task> get tasks => List.unmodifiable(_tasks.where((t) => !t.deleted));
+  /// Tasks shown in the list: not deleted, not cleared.
+  List<Task> get tasks => List.unmodifiable(_tasks.where((t) => !t.deleted && !t.archived));
+
+  /// Everything that wasn't deleted, cleared finished tasks included: what the
+  /// calendar and the CSV export show.
+  List<Task> get history => List.unmodifiable(_tasks.where((t) => !t.deleted));
 
   Future<void> load() async {
     final rows = await _db.query('tasks');
@@ -101,12 +105,12 @@ class TaskStore extends ChangeNotifier {
     reminders?.tasksChanged(tasks);
   }
 
-  Task? byId(String id) => _tasks.where((t) => t.id == id).firstOrNull;
+  Task? byId(String id) => _tasks.where((t) => t.id == id && !t.deleted).firstOrNull;
 
   /// Checks a task off, or un-checks it if it was done.
   Future<Completion> toggleDone(Task task, {DateTime? at}) async {
     if (task.isDone) {
-      await save(task.copyWith(clearCompleted: true));
+      await save(task.copyWith(clearCompleted: true, archived: false));
       return Completion(task);
     }
     return complete(task, at: at);
@@ -161,10 +165,10 @@ class TaskStore extends ChangeNotifier {
 
   Future<void> restore(Task task) => save(task.copyWith(deleted: false));
 
-  /// Removes completed tasks from view.
+  /// Hides finished tasks from the list. They stay in the history.
   Future<void> clearDone() async {
     for (final t in tasks.where((t) => t.isDone).toList()) {
-      await delete(t);
+      await save(t.copyWith(archived: true));
     }
   }
 }

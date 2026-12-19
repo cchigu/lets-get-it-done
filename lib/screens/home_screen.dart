@@ -150,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'tasks-add',
         tooltip: 'Add task',
         onPressed: _openEditor,
         child: const Icon(Icons.add),

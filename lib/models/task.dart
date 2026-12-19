@@ -37,6 +37,7 @@ class Task {
     required this.createdAt,
     required this.updatedAt,
     this.deleted = false,
+    this.archived = false,
   });
 
   final String id;
@@ -83,6 +84,9 @@ class Task {
   /// Soft delete, so undo works and cloud sync can see deletions later.
   final bool deleted;
 
+  /// Finished and cleared from the Done list; still part of the history.
+  final bool archived;
+
   bool get isDone => completedAt != null;
   bool get hasAlarm => reminders.any((r) => r.alarm);
   bool get repeats => recurrence != null && schedule != Schedule.none;
@@ -109,6 +113,7 @@ class Task {
     bool clearDates = false,
     DateTime? updatedAt,
     bool? deleted,
+    bool? archived,
   }) {
     return Task(
       id: id,
@@ -131,6 +136,7 @@ class Task {
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
       deleted: deleted ?? this.deleted,
+      archived: archived ?? this.archived,
     );
   }
 
@@ -155,6 +161,7 @@ class Task {
         'created_at': createdAt.millisecondsSinceEpoch,
         'updated_at': updatedAt.millisecondsSinceEpoch,
         'deleted': deleted ? 1 : 0,
+        'archived': archived ? 1 : 0,
       };
 
   static Task fromRow(Map<String, Object?> r) {
@@ -187,6 +194,7 @@ class Task {
       createdAt: ms(r['created_at'])!,
       updatedAt: ms(r['updated_at'])!,
       deleted: r['deleted'] == 1,
+      archived: r['archived'] == 1,
     );
   }
 }

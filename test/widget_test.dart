@@ -122,7 +122,7 @@ void main() {
     expect(find.text("Let's get it done."), findsWidgets);
     expect(find.textContaining('Nothing to do yet'), findsOneWidget);
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byTooltip('Add task'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Call mom');
     await tester.pump();
