@@ -15,6 +15,13 @@ abstract interface class ReminderSync {
   void tasksChanged(Iterable<Task> all);
 }
 
+/// Remembers what has been on lists: each item added, and the whole list
+/// whenever its checked items are cleared.
+abstract interface class ListMemory {
+  Future<void> remember(String listId, String title);
+  Future<Object?> savePastList(String listId, List<Task> items);
+}
+
 /// What checking off a task did, so it can be undone.
 class Completion {
   Completion(this.before, {this.logged, this.next});
@@ -31,12 +38,15 @@ class Completion {
 
 /// Holds every task in memory and writes changes to the database.
 class TaskStore extends ChangeNotifier {
-  TaskStore(this._db, {this.reminders});
+  TaskStore(this._db, {this.reminders, this.listMemory});
 
   final Database _db;
 
   /// Null in tests and before notifications are set up.
   ReminderSync? reminders;
+
+  /// Null when lists aren't set up.
+  ListMemory? listMemory;
   static const _uuid = Uuid();
 
   List<Task> _tasks = [];
@@ -93,6 +103,7 @@ class TaskStore extends ChangeNotifier {
     await _db.insert('tasks', task.toRow());
     _tasks.add(task);
     notifyListeners();
+    if (listId != null) await listMemory?.remember(listId, task.title);
     await reminders?.sync(task);
     reminders?.tasksChanged(tasks);
     return task;
@@ -101,8 +112,16 @@ class TaskStore extends ChangeNotifier {
   Future<void> save(Task task) async {
     await _db.update('tasks', task.toRow(), where: 'id = ?', whereArgs: [task.id]);
     final i = _tasks.indexWhere((t) => t.id == task.id);
+    final before = i >= 0 ? _tasks[i] : null;
     if (i >= 0) _tasks[i] = task;
     notifyListeners();
+    // Moved into a list, or renamed while in one: remember the new name.
+    final listId = task.listId;
+    if (listId != null &&
+        !task.deleted &&
+        (before == null || before.listId != listId || before.title != task.title)) {
+      await listMemory?.remember(listId, task.title);
+    }
     await reminders?.sync(task);
     reminders?.tasksChanged(tasks);
   }
@@ -171,8 +190,12 @@ class TaskStore extends ChangeNotifier {
   int openCount(Set<String> listIds) =>
       tasks.where((t) => !t.isDone && listIds.contains(t.listId)).length;
 
-  /// Hides finished items of one list (and only those) from view.
+  /// Hides finished items of one list (and only those) from view, first
+  /// keeping a copy of the whole list as a past list.
   Future<void> clearChecked(String listId) async {
+    final items = tasks.where((t) => t.listId == listId).toList();
+    if (!items.any((t) => t.isDone)) return;
+    await listMemory?.savePastList(listId, items);
     for (final t in tasks.where((t) => t.isDone && t.listId == listId).toList()) {
       await save(t.copyWith(archived: true));
     }

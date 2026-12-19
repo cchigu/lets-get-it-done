@@ -84,6 +84,7 @@ class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
   @override
   void initState() {
     super.initState();
+    widget.store.listMemory ??= widget.lists; // remember what goes on lists
     _sub = widget.alarms?.listen(_showAlarm);
     final launch = widget.launchAlarm;
     if (launch != null) {

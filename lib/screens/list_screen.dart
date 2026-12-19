@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/list_store.dart';
 import '../data/task_store.dart';
+import '../models/list_memory.dart';
 import '../models/task.dart';
 import '../models/task_list.dart';
 import '../widgets/task_tile.dart';
+import 'past_lists_screen.dart';
 import 'task_editor.dart';
 
 /// Name + icon dialog for a new list or renaming one. Returns (name, icon).
@@ -121,7 +123,16 @@ class _ListScreenState extends State<ListScreen> {
   bool _showChecked = true;
 
   @override
+  void initState() {
+    super.initState();
+    _add.addListener(_typed);
+  }
+
+  void _typed() => setState(() {}); // update suggestions
+
+  @override
   void dispose() {
+    _add.removeListener(_typed);
     _add.dispose();
     _addFocus.dispose();
     super.dispose();
@@ -133,6 +144,22 @@ class _ListScreenState extends State<ListScreen> {
     _add.clear();
     _addFocus.requestFocus(); // ready for the next item
     await widget.tasks.add(title: title, listId: widget.listId);
+  }
+
+  Future<void> _addAgain(RememberedItem item) async {
+    if (_add.text.isNotEmpty) _add.clear();
+    await widget.tasks.add(title: item.title, listId: widget.listId);
+  }
+
+  Future<void> _forget(RememberedItem item) async {
+    await widget.lists.forget(widget.listId, item.title);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(
+      content: Text('Won\'t suggest "${item.title}" any more'),
+      action: SnackBarAction(label: 'Undo', onPressed: () => widget.lists.restoreRemembered(item)),
+    ));
   }
 
   Future<void> _menu(_Menu choice, TaskList list) async {
@@ -201,6 +228,11 @@ class _ListScreenState extends State<ListScreen> {
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
         final checked = items.where((t) => t.isDone).toList()
           ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+        final suggestions = suggestItems(
+          widget.lists.remembered(list.id),
+          _add.text,
+          exclude: {for (final t in open) itemKey(t.title)},
+        );
 
         Widget tile(Task t) => TaskTile(
               key: ValueKey(t.id),
@@ -227,6 +259,14 @@ class _ListScreenState extends State<ListScreen> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'Past lists',
+                icon: const Icon(Icons.history),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) =>
+                      PastListsScreen(listId: list.id, tasks: widget.tasks, lists: widget.lists),
+                )),
+              ),
               PopupMenuButton<_Menu>(
                 onSelected: (c) => _menu(c, list),
                 itemBuilder: (_) => [
@@ -262,6 +302,29 @@ class _ListScreenState extends State<ListScreen> {
                   onSubmitted: (_) => _quickAdd(),
                 ),
               ),
+              if (suggestions.isNotEmpty)
+                SizedBox(
+                  height: 48,
+                  child: ListView(
+                    key: const Key('suggestions'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final m in suggestions)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GestureDetector(
+                            onLongPress: () => _forget(m),
+                            child: ActionChip(
+                              avatar: const Icon(Icons.add, size: 18),
+                              label: Text(m.title),
+                              onPressed: () => _addAgain(m),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               for (final l in sublists)
                 ListRow(
                   list: l,

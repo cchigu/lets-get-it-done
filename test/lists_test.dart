@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lets_get_it_done/data/app_database.dart';
 import 'package:lets_get_it_done/data/list_store.dart';
 import 'package:lets_get_it_done/data/task_store.dart';
 import 'package:lets_get_it_done/main.dart';
+import 'package:lets_get_it_done/models/list_memory.dart';
 import 'package:lets_get_it_done/models/task.dart';
 import 'package:lets_get_it_done/services/export.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,5 +112,140 @@ void main() {
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
     expect(find.text('Eggs'), findsNothing);
+  });
+
+  test('items are remembered per list and suggested, most used first', () async {
+    final db = await freshDb();
+    final lists = ListStore(db);
+    final tasks = TaskStore(db, listMemory: lists);
+    await lists.load();
+    final groceries = lists.children(null).first;
+    final toBuy = lists.children(null)[1];
+    for (final t in ['Milk', 'Eggs', 'milk ', 'Oat milk', 'Bread']) {
+      await tasks.add(title: t, listId: groceries.id);
+    }
+    await tasks.add(title: 'Lamp', listId: toBuy.id);
+    await tasks.add(title: 'Not in a list');
+
+    final g = lists.remembered(groceries.id);
+    expect(g.length, 4); // "milk " counts as Milk
+    expect(suggestItems(g, '').first.title, 'milk'); // used twice, latest spelling
+    expect(suggestItems(g, 'mi').map((m) => m.title), ['milk', 'Oat milk']);
+    expect(suggestItems(g, 'mi', exclude: {'milk'}).map((m) => m.title), ['Oat milk']);
+    expect(lists.remembered(toBuy.id).map((m) => m.title), ['Lamp']);
+
+    // Saved: a fresh load sees the same memory.
+    final again = ListStore(db);
+    await again.load();
+    expect(again.remembered(groceries.id).length, 4);
+
+    await lists.forget(groceries.id, 'Bread');
+    expect(suggestItems(lists.remembered(groceries.id), 'br'), isEmpty);
+  });
+
+  test('clear checked saves the whole list as a past list', () async {
+    final db = await freshDb();
+    final lists = ListStore(db);
+    final tasks = TaskStore(db, listMemory: lists);
+    await lists.load();
+    final groceries = lists.children(null).first;
+    final milk = await tasks.add(title: 'Milk', listId: groceries.id);
+    final eggs = await tasks.add(title: 'Eggs', listId: groceries.id);
+    await tasks.add(title: 'Saffron', listId: groceries.id);
+    await tasks.toggleDone(milk);
+    await tasks.toggleDone(eggs);
+    await tasks.clearChecked(groceries.id);
+
+    final past = lists.pastLists(groceries.id);
+    expect(past.length, 1);
+    expect(past.single.items.map((i) => (i.title, i.checked)),
+        [('Milk', true), ('Eggs', true), ('Saffron', false)]);
+
+    // Nothing checked: Clear does nothing, no empty past list.
+    await tasks.clearChecked(groceries.id);
+    expect(lists.pastLists(groceries.id).length, 1);
+
+    final again = ListStore(db);
+    await again.load();
+    expect(again.pastLists(groceries.id).single.items.length, 3);
+
+    await lists.deletePastList(past.single);
+    expect(lists.pastLists(groceries.id), isEmpty);
+    await lists.restorePastList(past.single);
+    expect(lists.pastLists(groceries.id).length, 1);
+  });
+
+  test('upgrading fills the memory from items already on lists', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('lgid');
+    final path = '${dir.path}/upgrade.db';
+    var db = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
+    // Turn it back into a version 6 database with a few list items.
+    await db.execute('DROP TABLE list_items');
+    await db.execute('DROP TABLE past_lists');
+    await db.setVersion(6);
+    final tasks = TaskStore(db);
+    final groceryId = (await db.query('lists', where: "name = 'Groceries'")).single['id'] as String;
+    await tasks.add(title: 'Milk', listId: groceryId);
+    await tasks.add(title: 'milk', listId: groceryId);
+    await tasks.add(title: 'Eggs', listId: groceryId);
+    await tasks.add(title: 'Not in a list');
+    await db.close();
+
+    db = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
+    final upgraded = ListStore(db);
+    await upgraded.load();
+    final memory = upgraded.remembered(groceryId).toList()..sort((a, b) => b.uses - a.uses);
+    expect(memory.map((m) => (m.title, m.uses)), [('milk', 2), ('Eggs', 1)]);
+    await db.close();
+    await dir.delete(recursive: true);
+  });
+
+  testWidgets('Groceries: tap a suggestion to add it again; past list adds items back',
+      (tester) async {
+    final db = await tester.runAsync(freshDb);
+    final lists = ListStore(db!);
+    final tasks = TaskStore(db, listMemory: lists);
+    await tester.runAsync(() async {
+      await lists.load();
+      final g = lists.children(null).first;
+      final milk = await tasks.add(title: 'Milk', listId: g.id);
+      final eggs = await tasks.add(title: 'Eggs', listId: g.id);
+      await tasks.toggleDone(milk);
+      await tasks.toggleDone(eggs);
+      await tasks.clearChecked(g.id);
+    });
+    await tester.pumpWidget(LetsGetItDoneApp(store: tasks, lists: lists));
+    await tester.pump();
+    await tester.tap(find.text('Lists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+
+    // Empty list, but Milk and Eggs are offered.
+    final chips = find.descendant(of: find.byKey(const Key('suggestions')), matching: find.byType(ActionChip));
+    expect(chips, findsNWidgets(2));
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(ActionChip, 'Eggs'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(chips, findsOneWidget); // Eggs is on the list now, only Milk offered
+    expect(tasks.tasks.where((t) => !t.isDone).map((t) => t.title), ['Eggs']);
+
+    // Past lists: Eggs is already there, so only Milk gets added.
+    await tester.tap(find.byTooltip('Past lists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('2 items'));
+    await tester.pumpAndSettle();
+    expect(find.text('Already on the list'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Add 1 to Groceries'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Added 1 item to Groceries'), findsOneWidget);
+    expect(tasks.tasks.where((t) => !t.isDone).map((t) => t.title).toSet(), {'Eggs', 'Milk'});
+    expect(chips, findsNothing); // both open, nothing left to suggest
   });
 }

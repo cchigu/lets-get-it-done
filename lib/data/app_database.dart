@@ -5,7 +5,7 @@ import 'package:uuid/uuid.dart';
 /// Opens the on-phone database. Each milestone that needs new columns
 /// bumps [version] and adds a step in [_upgrade].
 class AppDatabase {
-  static const version = 6;
+  static const version = 7;
 
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
     final f = factory ?? databaseFactory;
@@ -86,6 +86,37 @@ class AppDatabase {
           'updated_at': now,
         });
       }
+    }
+    if (from < 7) {
+      // Milestone 6, part 2: remember items for quick re-adding, and keep
+      // whole lists each time their checked items are cleared.
+      await db.execute('''
+        CREATE TABLE list_items (
+          list_id TEXT NOT NULL,
+          key TEXT NOT NULL,
+          title TEXT NOT NULL,
+          uses INTEGER NOT NULL DEFAULT 1,
+          last_used INTEGER NOT NULL,
+          PRIMARY KEY (list_id, key)
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE past_lists (
+          id TEXT PRIMARY KEY,
+          list_id TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          items TEXT NOT NULL
+        )
+      ''');
+      // Start the memory with what's already been on lists. (SQLite takes the
+      // bare title from the row with the latest created_at.)
+      await db.execute('''
+        INSERT INTO list_items (list_id, key, title, uses, last_used)
+        SELECT list_id, lower(trim(title)), trim(title), count(*), max(created_at)
+        FROM tasks
+        WHERE list_id IS NOT NULL AND deleted = 0 AND trim(title) != ''
+        GROUP BY list_id, lower(trim(title))
+      ''');
     }
   }
 }
