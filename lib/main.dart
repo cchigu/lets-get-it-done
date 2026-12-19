@@ -4,6 +4,7 @@ import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_database.dart';
+import 'data/list_store.dart';
 import 'data/settings_store.dart';
 import 'data/task_store.dart';
 import 'screens/alarm_screen.dart';
@@ -18,6 +19,8 @@ Future<void> main() async {
   await store.load();
   final settings = SettingsStore(db);
   await settings.load();
+  final lists = ListStore(db);
+  await lists.load();
 
   final notifications = Notifications.instance;
   notifications.settings = settings.value;
@@ -42,6 +45,7 @@ Future<void> main() async {
   runApp(LetsGetItDoneApp(
     store: store,
     settings: settings,
+    lists: lists,
     accent: accent,
     alarms: notifications.alarms,
     launchAlarm: launchAlarm,
@@ -56,6 +60,7 @@ class LetsGetItDoneApp extends StatefulWidget {
     super.key,
     required this.store,
     this.settings,
+    this.lists,
     this.accent,
     this.alarms,
     this.launchAlarm,
@@ -63,6 +68,7 @@ class LetsGetItDoneApp extends StatefulWidget {
 
   final TaskStore store;
   final SettingsStore? settings;
+  final ListStore? lists;
   final Color? accent;
   final Stream<AlarmEvent>? alarms;
   final AlarmEvent? launchAlarm;
@@ -109,7 +115,7 @@ class _LetsGetItDoneAppState extends State<LetsGetItDoneApp> {
       themeMode: ThemeMode.system,
       theme: buildTheme(Brightness.light, widget.accent),
       darkTheme: buildTheme(Brightness.dark, widget.accent),
-      home: Shell(store: widget.store, settings: widget.settings),
+      home: Shell(store: widget.store, settings: widget.settings, lists: widget.lists),
     );
   }
 }

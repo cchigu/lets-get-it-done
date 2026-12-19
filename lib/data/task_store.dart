@@ -57,6 +57,7 @@ class TaskStore extends ChangeNotifier {
   Future<Task> add({
     required String title,
     String notes = '',
+    String? listId,
     Schedule schedule = Schedule.none,
     DateTime? dueAt,
     bool hasTime = false,
@@ -74,6 +75,7 @@ class TaskStore extends ChangeNotifier {
       id: _uuid.v4(),
       title: title.trim(),
       notes: notes.trim(),
+      listId: listId,
       schedule: schedule,
       dueAt: dueAt,
       hasTime: hasTime,
@@ -165,9 +167,20 @@ class TaskStore extends ChangeNotifier {
 
   Future<void> restore(Task task) => save(task.copyWith(deleted: false));
 
+  /// Tasks in any of these lists that aren't done.
+  int openCount(Set<String> listIds) =>
+      tasks.where((t) => !t.isDone && listIds.contains(t.listId)).length;
+
+  /// Hides finished items of one list (and only those) from view.
+  Future<void> clearChecked(String listId) async {
+    for (final t in tasks.where((t) => t.isDone && t.listId == listId).toList()) {
+      await save(t.copyWith(archived: true));
+    }
+  }
+
   /// Hides finished tasks from the list. They stay in the history.
   Future<void> clearDone() async {
-    for (final t in tasks.where((t) => t.isDone).toList()) {
+    for (final t in tasks.where((t) => t.isDone && t.showsOutsideList).toList()) {
       await save(t.copyWith(archived: true));
     }
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/list_store.dart';
 import '../data/settings_store.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
@@ -7,10 +8,11 @@ import '../services/export.dart';
 import '../services/notifications.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.settings, required this.store});
+  const SettingsScreen({super.key, required this.settings, required this.store, this.lists});
 
   final SettingsStore settings;
   final TaskStore store;
+  final ListStore? lists;
 
   String _clock(int minuteOfDay) =>
       timeLabel(DateTime(2000, 1, 1, minuteOfDay ~/ 60, minuteOfDay % 60));
@@ -85,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
                   'Every task and completion, for Excel or Google Sheets. Share to Drive, email…',
                   style: TextStyle(color: muted),
                 ),
-                onTap: () => shareCsv(store.history),
+                onTap: () => shareCsv(store.history, lists: lists),
               ),
               header('Try it'),
               ListTile(

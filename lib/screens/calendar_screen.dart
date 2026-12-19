@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/list_store.dart';
 import '../data/task_store.dart';
 import '../logic/calendar.dart';
 import '../logic/labels.dart';
@@ -13,9 +14,10 @@ import 'task_editor.dart';
 
 /// Month view: dots for what's due and what was done; tap a day for details.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.store, this.clock = DateTime.now});
+  const CalendarScreen({super.key, required this.store, this.lists, this.clock = DateTime.now});
 
   final TaskStore store;
+  final ListStore? lists;
   final DateTime Function() clock;
 
   @override
@@ -70,14 +72,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
           IconButton(
             tooltip: 'Export to CSV',
             icon: const Icon(Icons.ios_share),
-            onPressed: () => unawaited(shareCsv(widget.store.history)),
+            onPressed: () => unawaited(shareCsv(widget.store.history, lists: widget.lists)),
           ),
         ],
       ),
       body: ListenableBuilder(
-        listenable: widget.store,
+        listenable: Listenable.merge([widget.store, ?widget.lists]),
         builder: (context, _) {
-          final history = widget.store.history;
+          // Undated list items (groceries) stay out of the calendar.
+          final history = widget.store.history.where((t) => t.showsOutsideList).toList();
           final items = itemsOn(_selected, history, now);
           return Column(
             children: [
@@ -124,7 +127,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         itemBuilder: (context, i) => _ItemRow(
                           item: items[i],
                           onTap: () => showTaskEditor(context, widget.store,
-                              task: items[i].task, now: now),
+                              task: items[i].task, now: now, lists: widget.lists),
                         ),
                       ),
               ),
@@ -136,7 +139,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         heroTag: 'calendar-add',
         tooltip: 'Add task on this day',
         onPressed: () => showTaskEditor(context, widget.store,
-            now: now, initialDay: _selected.isBefore(dayOf(now)) ? dayOf(now) : _selected),
+            now: now, lists: widget.lists, initialDay: _selected.isBefore(dayOf(now)) ? dayOf(now) : _selected),
         child: const Icon(Icons.add),
       ),
     );

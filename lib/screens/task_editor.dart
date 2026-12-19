@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/list_store.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
 import '../logic/reminder_times.dart';
@@ -22,12 +23,21 @@ Future<EditorResult?> showTaskEditor(
   Task? task,
   required DateTime now,
   DateTime? initialDay,
+  ListStore? lists,
+  String? initialListId,
 }) {
   return showModalBottomSheet<EditorResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => TaskEditor(store: store, task: task, now: now, initialDay: initialDay),
+    builder: (_) => TaskEditor(
+      store: store,
+      task: task,
+      now: now,
+      initialDay: initialDay,
+      lists: lists,
+      initialListId: initialListId,
+    ),
   );
 }
 
@@ -38,6 +48,8 @@ class TaskEditor extends StatefulWidget {
     this.task,
     required this.now,
     this.initialDay,
+    this.lists,
+    this.initialListId,
   });
 
   final TaskStore store;
@@ -46,6 +58,12 @@ class TaskEditor extends StatefulWidget {
 
   /// For a new task added from the calendar: due on this day.
   final DateTime? initialDay;
+
+  /// Lists to choose from (null hides the list picker).
+  final ListStore? lists;
+
+  /// For a new task added inside a list.
+  final String? initialListId;
 
   @override
   State<TaskEditor> createState() => _TaskEditorState();
@@ -65,6 +83,7 @@ class _TaskEditorState extends State<TaskEditor> {
   String? _toneTitle;
   Recurrence? _recurrence;
   late bool _nudge;
+  String? _listId;
   late bool _showNotes;
 
   bool get _editing => widget.task != null;
@@ -89,6 +108,7 @@ class _TaskEditorState extends State<TaskEditor> {
     _toneTitle = t?.alarmToneTitle;
     _recurrence = t?.recurrence;
     _nudge = t?.nudge ?? true;
+    _listId = t?.listId ?? widget.initialListId;
     _title.addListener(() => setState(() {}));
   }
 
@@ -135,6 +155,7 @@ class _TaskEditorState extends State<TaskEditor> {
       await widget.store.add(
         title: title,
         notes: _notes.text,
+        listId: _listId,
         schedule: _schedule,
         dueAt: _dueAt,
         hasTime: _hasTime,
@@ -151,6 +172,8 @@ class _TaskEditorState extends State<TaskEditor> {
       await widget.store.save(existing.copyWith(
         title: title,
         notes: _notes.text.trim(),
+        listId: _listId,
+        clearList: _listId == null,
         schedule: _schedule,
         clearDates: true,
         dueAt: _dueAt,
@@ -197,6 +220,41 @@ class _TaskEditorState extends State<TaskEditor> {
       _dueDay = d;
     }
     return r;
+  }
+
+  Future<void> _pickList() async {
+    final lists = widget.lists!;
+    final rows = <(String?, String, int)>[(null, 'No list (Tasks tab)', 0)];
+    void walk(String? parent, int depth) {
+      for (final l in lists.children(parent)) {
+        rows.add((l.id, l.name, depth));
+        walk(l.id, depth + 1);
+      }
+    }
+
+    walk(null, 0);
+    final picked = await showModalBottomSheet<(String?,)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final (id, name, depth) in rows)
+              ListTile(
+                contentPadding: EdgeInsets.only(left: 16.0 + depth * 24, right: 16),
+                leading: Icon(id == null
+                    ? Icons.check_box_outlined
+                    : lists.byId(id)!.iconData),
+                title: Text(name),
+                trailing: id == _listId ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, (id,)),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _listId = picked.$1);
   }
 
   Future<void> _pickRepeat() async {
@@ -380,6 +438,21 @@ class _TaskEditorState extends State<TaskEditor> {
                   onPressed: () => setState(() => _showNotes = true),
                   icon: const Icon(Icons.notes, size: 18),
                   label: const Text('Add notes'),
+                ),
+              ),
+            if (widget.lists != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InputChip(
+                  avatar: Icon(
+                    _listId == null
+                        ? Icons.checklist
+                        : (widget.lists!.byId(_listId)?.iconData ?? Icons.checklist),
+                    size: 18,
+                  ),
+                  label: Text(_listId == null ? 'No list' : widget.lists!.path(_listId!)),
+                  onPressed: _pickList,
+                  onDeleted: _listId == null ? null : () => setState(() => _listId = null),
                 ),
               ),
             const SizedBox(height: 12),

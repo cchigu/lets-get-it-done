@@ -91,10 +91,15 @@ class Task {
   bool get hasAlarm => reminders.any((r) => r.alarm);
   bool get repeats => recurrence != null && schedule != Schedule.none;
 
+  /// Undated items in a list (like groceries) only show inside their list;
+  /// everything else also shows on the Tasks tab and the calendar.
+  bool get showsOutsideList => listId == null || schedule != Schedule.none;
+
   Task copyWith({
     String? title,
     String? notes,
     String? listId,
+    bool clearList = false,
     Schedule? schedule,
     DateTime? dueAt,
     bool? hasTime,
@@ -119,7 +124,7 @@ class Task {
       id: id,
       title: title ?? this.title,
       notes: notes ?? this.notes,
-      listId: listId ?? this.listId,
+      listId: clearList ? null : (listId ?? this.listId),
       schedule: schedule ?? this.schedule,
       dueAt: clearDates ? dueAt : (dueAt ?? this.dueAt),
       hasTime: hasTime ?? this.hasTime,

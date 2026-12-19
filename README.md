@@ -8,7 +8,7 @@ A minimal to-do app for Android (Flutter), built for a Samsung S23 Ultra. Light 
 3. **Recurring tasks** – repeat every N days / weeks / months / years, on chosen weekdays, or N days after you finish it; optional end date; checking one off logs it under Done and moves it to its next date (missed dates are skipped), with Undo; **Skip this one** in the edit sheet; square checkboxes ✅
 4. **Morning summary + pending nudges** – a 6:00 AM notification listing today's tasks (with times), overdue and pending ones; pending tasks (ranges, or started early) get a daily nudge (per-task switch, on by default); **Settings** (gear icon) for both times and test buttons for a reminder and an alarm ✅
 5. **Calendar & history** – Tasks / Calendar tabs; month view (swipe between months) with dots for due, overdue and completed days, future dates of repeating tasks included; tap a day for what's due, pending and done, + adds a task on that day; **Clear** now keeps finished tasks in the history; **Export to CSV** (calendar toolbar or Settings) shares every task and completion to Drive, email, etc. ✅
-6. **Lists** – grocery, to-buy and other lists, with lists nested inside lists
+6. **Lists** – Lists tab with Groceries and To buy to start; lists inside lists (any depth, with icons); quick-add box (type, Enter, next); checked items drop to a Checked group with Clear; items are full tasks (dates, reminders, repeats) and dated ones also show on the Tasks tab (tagged with the list) and calendar; move any task into or out of a list from its edit sheet; CSV export includes the list ✅
 7. **Home-screen widget** – pending and upcoming tasks at a glance
 8. **Firebase cloud sync** – sign in, tasks sync across devices and are backed up in the cloud
 9. **Polish** – app icon, splash screen, v1.0
@@ -30,9 +30,10 @@ lib/
   models/task.dart       the Task and how it's stored
   models/reminder.dart   one reminder (relative or fixed time, alarm or not)
   models/recurrence.dart how a task repeats
-  data/                  on-phone SQLite database, TaskStore, settings
+  models/task_list.dart  a list (can sit inside another list)
+  data/                  on-phone SQLite database, TaskStore, ListStore, settings
   logic/                 sections, labels, reminder times, repeats, summary + nudges, calendar
   services/              notifications + alarms, CSV export, Kotlin bridge (tone picker)
-  screens/               tabs, home list, calendar, add/edit sheet, reminder + repeat pickers, alarm, settings
+  screens/               tabs, home list, lists, calendar, add/edit sheet, reminder + repeat pickers, alarm, settings
   widgets/               task row
 ```

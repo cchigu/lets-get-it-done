@@ -13,11 +13,15 @@ class TaskTile extends StatelessWidget {
     required this.onTap,
     required this.onDismissed,
     this.overdue = false,
+    this.listName,
   });
 
   final Task task;
   final DateTime now;
   final bool overdue;
+
+  /// Shown before the date when the task lives in a list.
+  final String? listName;
   final VoidCallback onToggle;
   final VoidCallback onTap;
   final VoidCallback onDismissed;
@@ -26,7 +30,8 @@ class TaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final subtitle = subtitleFor(task, now);
+    final when = subtitleFor(task, now);
+    final subtitle = [?listName, ?when].join(' · ');
     final done = task.isDone;
 
     return Dismissible(
@@ -66,7 +71,7 @@ class TaskTile extends StatelessWidget {
                           color: done ? scheme.onSurfaceVariant : null,
                         ),
                       ),
-                      if (subtitle != null)
+                      if (subtitle.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(

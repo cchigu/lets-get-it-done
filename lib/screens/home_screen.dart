@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/list_store.dart';
 import '../data/settings_store.dart';
 import '../data/task_store.dart';
 import '../logic/labels.dart';
@@ -13,10 +14,17 @@ import 'settings_screen.dart';
 import 'task_editor.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.store, this.settings, this.clock = DateTime.now});
+  const HomeScreen({
+    super.key,
+    required this.store,
+    this.settings,
+    this.lists,
+    this.clock = DateTime.now,
+  });
 
   final TaskStore store;
   final SettingsStore? settings;
+  final ListStore? lists;
   final DateTime Function() clock;
 
   @override
@@ -49,7 +57,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openEditor([Task? task]) async {
-    final result = await showTaskEditor(context, widget.store, task: task, now: widget.clock());
+    final result = await showTaskEditor(context, widget.store,
+        task: task, now: widget.clock(), lists: widget.lists);
     if (result == EditorResult.deleted && task != null) _deleted(task);
   }
 
@@ -79,10 +88,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     return Scaffold(
       body: ListenableBuilder(
-        listenable: widget.store,
+        listenable: Listenable.merge([widget.store, ?widget.lists]),
         builder: (context, _) {
           final now = widget.clock();
-          final sections = buildSections(widget.store.tasks, now);
+          final sections =
+              buildSections(widget.store.tasks.where((t) => t.showsOutsideList), now);
           final open = sections.where((s) => s.kind != SectionKind.done).toList();
           final done = sections.where((s) => s.kind == SectionKind.done).firstOrNull;
 
@@ -105,7 +115,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       icon: const Icon(Icons.settings_outlined),
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) =>
-                            SettingsScreen(settings: widget.settings!, store: widget.store),
+                            SettingsScreen(
+                                settings: widget.settings!, store: widget.store, lists: widget.lists),
                       )),
                     ),
                 ],
@@ -163,6 +174,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         task: t,
         now: now,
         overdue: kind == SectionKind.overdue,
+        listName: t.listId == null ? null : widget.lists?.byId(t.listId)?.name,
         onToggle: () => _toggle(t),
         onTap: () => _openEditor(t),
         onDismissed: () {

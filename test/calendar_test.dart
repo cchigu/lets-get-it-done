@@ -6,7 +6,6 @@ import 'package:lets_get_it_done/main.dart';
 import 'package:lets_get_it_done/models/recurrence.dart';
 import 'package:lets_get_it_done/models/task.dart';
 import 'package:lets_get_it_done/services/export.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final now = DateTime(2026, 12, 19, 14, 30); // Saturday

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/list_store.dart';
 import '../logic/reminder_times.dart';
 import '../logic/repeat.dart';
 import '../models/task.dart';
@@ -21,6 +22,7 @@ String _cell(Object? v) {
 const csvColumns = [
   'Title',
   'Notes',
+  'List',
   'Status',
   'Type',
   'Due date',
@@ -38,7 +40,8 @@ const csvColumns = [
 ];
 
 /// Every task (open, finished and cleared; not deleted) as CSV for Excel.
-String buildCsv(Iterable<Task> tasks, DateTime now) {
+/// [listPath] turns a list id into "To buy › Electronics".
+String buildCsv(Iterable<Task> tasks, DateTime now, {String Function(String listId)? listPath}) {
   final rows = tasks.toList()
     ..sort((a, b) => (a.completedAt ?? a.dueAt ?? a.rangeStart ?? a.createdAt)
         .compareTo(b.completedAt ?? b.dueAt ?? b.rangeStart ?? b.createdAt));
@@ -49,6 +52,7 @@ String buildCsv(Iterable<Task> tasks, DateTime now) {
     final cells = [
       t.title,
       t.notes,
+      t.listId == null ? '' : (listPath?.call(t.listId!) ?? ''),
       t.isDone ? 'Done' : 'Open',
       switch (t.schedule) {
         Schedule.none => 'No date',
@@ -79,11 +83,11 @@ String buildCsv(Iterable<Task> tasks, DateTime now) {
 }
 
 /// Writes the CSV and opens Android's share menu (Drive, Gmail, Files…).
-Future<void> shareCsv(Iterable<Task> tasks) async {
+Future<void> shareCsv(Iterable<Task> tasks, {ListStore? lists}) async {
   final now = DateTime.now();
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/lets-get-it-done-${DateFormat('yyyy-MM-dd').format(now)}.csv');
-  await file.writeAsString(buildCsv(tasks, now));
+  await file.writeAsString(buildCsv(tasks, now, listPath: lists?.path));
   await SharePlus.instance.share(ShareParams(
     files: [XFile(file.path, mimeType: 'text/csv')],
     subject: "Let's get it done. – tasks export",
