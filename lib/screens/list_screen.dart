@@ -157,6 +157,8 @@ class _ListScreenState extends State<ListScreen> {
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     messenger.showSnackBar(SnackBar(
+      persist: false,
+      duration: const Duration(seconds: 4),
       content: Text('Won\'t suggest "${item.title}" any more'),
       action: SnackBarAction(label: 'Undo', onPressed: () => widget.lists.restoreRemembered(item)),
     ));
@@ -205,6 +207,9 @@ class _ListScreenState extends State<ListScreen> {
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     messenger.showSnackBar(SnackBar(
+      // Undo messages go away by themselves (newer Flutter keeps them by default).
+      persist: false,
+      duration: const Duration(seconds: 4),
       content: Text('Deleted "${task.title}"'),
       action: SnackBarAction(label: 'Undo', onPressed: () => widget.tasks.restore(task)),
     ));

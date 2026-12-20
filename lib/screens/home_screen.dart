@@ -72,6 +72,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (next == null) return;
     messenger.clearSnackBars();
     messenger.showSnackBar(SnackBar(
+      // Undo messages go away by themselves (newer Flutter keeps them by default).
+      persist: false,
+      duration: const Duration(seconds: 4),
       content: Text('Done · next ${nextLabel(next, widget.clock())}'),
       action: SnackBarAction(label: 'Undo', onPressed: () => widget.store.undo(c)),
     ));
@@ -81,6 +84,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     messenger.showSnackBar(SnackBar(
+      // Undo messages go away by themselves (newer Flutter keeps them by default).
+      persist: false,
+      duration: const Duration(seconds: 4),
       content: Text('Deleted "${task.title}"'),
       action: SnackBarAction(label: 'Undo', onPressed: () => widget.store.restore(task)),
     ));

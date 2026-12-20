@@ -4,6 +4,7 @@ import 'package:lets_get_it_done/data/task_store.dart';
 import 'package:lets_get_it_done/logic/labels.dart';
 import 'package:lets_get_it_done/logic/sections.dart';
 import 'package:lets_get_it_done/main.dart';
+import 'package:lets_get_it_done/models/recurrence.dart';
 import 'package:lets_get_it_done/models/reminder.dart';
 import 'package:lets_get_it_done/models/task.dart';
 import 'package:lets_get_it_done/screens/task_editor.dart';
@@ -195,5 +196,28 @@ void main() {
     await tester.pumpWidget(LetsGetItDoneApp(store: store));
     await tester.pump();
     expect(find.byIcon(Icons.check_box_outline_blank), findsOneWidget);
+  });
+
+  testWidgets('the Undo message goes away by itself', (tester) async {
+    final db = await tester.runAsync(freshDb);
+    final store = TaskStore(db!);
+    await tester.runAsync(() => store.add(
+          title: 'Water plants',
+          schedule: Schedule.due,
+          dueAt: DateTime.now(),
+          recurrence: const Recurrence(freq: Freq.daily),
+        ));
+    await tester.pumpWidget(LetsGetItDoneApp(store: store));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Mark done'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.textContaining('Done · next'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1)); // slide-in finishes, timer starts
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Done · next'), findsNothing);
   });
 }

@@ -16,6 +16,8 @@ void _deleteWithUndo(BuildContext context, ListStore lists, PastList past) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.clearSnackBars();
   messenger.showSnackBar(SnackBar(
+    persist: false,
+    duration: const Duration(seconds: 4),
     content: const Text('Past list deleted'),
     action: SnackBarAction(label: 'Undo', onPressed: () => lists.restorePastList(past)),
   ));
